@@ -6,11 +6,11 @@ A modern, mobile-first **Progressive Web App (PWA)** built for the Italian unive
 
 ## Key Features
 
-- **Executive Dashboard**: Real-time **Media Ponderata** (Weighted Average), **Media Aritmetica** (Arithmetic Average), **Base di Laurea** (`/ 110`), and an animated **CFU Progress Bar** against your configurable target (`180` BSc / `120` MSc / `300` / custom).
-- **Historical Trend Chart**: Smooth interactive Chart.js spline plotting your cumulative weighted average exam by exam.
-- **Exam Management (CRUD)**: Tactile slide-up drawer to add, edit, or delete exams with quick-tap grade pills (`18`–`30`, `30L`, `Idoneo`), CFU chips, dates, and `Passed` vs. `Planned / Forecast` status.
-- **"What-If" Exam Obscuring**: Tap the **Eye** button on any exam card to temporarily exclude it from calculations (dimmed card, strikethrough, `Excluded` badge) and compare simulated metrics against your official baseline with live **Delta Badges** (`+0.24` / `-0.18`).
-- **Privacy Mode (`•••`)**: One-tap toggle in the top bar and bottom bar that masks all grades, averages, deltas, and chart tooltips/axes so you can show your exam ledger in public.
+- **Home Dashboard & Grade Trend**: Dedicated **Home** view displaying real-time **Media Ponderata**, **Media Aritmetica**, **Base di Laurea** (`/ 110`), an animated **CFU Progress Bar**, and a smooth interactive Chart.js spline plotting your cumulative weighted average exam by exam.
+- **Next-Exam Forecast Simulator**: Tap **Forecast** on Home to enter any CFU weight and inspect a full `30L`–`18` table showing the projected new Media Ponderata, Base di Laurea, and live delta (`+0.24` / `-0.18`).
+- **Dedicated Exams Screen & CRUD**: Switch to the **Exams** view from the bottom navigation bar to browse, sort, and manage your exam ledger via the slide-up Add/Edit drawer (`18`–`30`, `30L`, `Idoneo`).
+- **"What-If" Exam Obscuring**: Tap the **Eye** button on any exam card to temporarily exclude it from calculations (dimmed card, strikethrough, `Excluded` badge) and compare simulated metrics against your official baseline with live **Delta Badges**.
+- **Privacy Mode (`•••`)**: One-tap toggle in the top bar that masks all grades, averages, deltas, forecast values, and chart tooltips/axes so you can show your app in public.
 - **OLED Dark & Light Themes**: Defaults to a high-contrast OLED dark palette (`#0A0A0C` / `#141417`) with `tabular-nums` alignment and instant Light Mode switching.
 - **Data Portability**: Export/Import validated `.json` backups and `.csv` spreadsheets anytime.
 
@@ -26,9 +26,9 @@ Every file uses pure HTML5, CSS, and modular ES6+ JavaScript (`<script type="mod
 | `styles.css` | CSS custom properties for OLED Dark (`#0A0A0C`) and Light (`#F4F5F7`) themes, `font-variant-numeric: tabular-nums`, glassmorphism (`backdrop-blur`), bottom-sheet transitions, and micro-interactions. |
 | `app.js` | Main ES6+ application controller: manages UI state, renders KPIs, exam cards, Chart.js trend graph, CRUD drawer, What-If toggles, Privacy Mode, Theme switching, and Service Worker registration. |
 | `js/calc.js` | Pure, DOM-free mathematical engine: grade mapping (`30L`, `Idoneo`), baseline vs. simulated averages, Base di Laurea, CFU totals, What-If deltas, and chronological trend series. |
-| `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, RFC-4180 CSV export, and sample Engineering dataset. |
+| `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, and RFC-4180 CSV export. |
 | `manifest.json` | Web App Manifest (`display: "standalone"`, `start_url: "./"`, `#0A0A0C` theme/background colors, SVG & PNG app icons). |
-| `sw.js` | Service Worker (`libretto-pwa-v1`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
+| `sw.js` | Service Worker (`libretto-pwa-v2`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
 | `icons/` | Custom vector (`icon.svg`) and raster PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`). |
 | `tests/calc.test.mjs` | Zero-dependency unit tests using Node's built-in `node:test` runner verifying formulas, What-If deltas, and storage validation. |
 
@@ -188,4 +188,4 @@ node --test tests/calc.test.mjs
 1. Push this repository to GitHub (`main` branch).
 2. Open **Settings → Pages** in your GitHub repository.
 3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, and click **Save**.
-4. Your PWA will be live over HTTPS at `https://<your-username>.github.io/<repo-name>/` — ready to install via **Add to Home Screen** on iOS Safari or Android/Desktop Chrome.
+4. Your PWA will be live over HTTPS at `https://SamueleSaletti.github.io/gpa-sandbox/` — ready to install via **Add to Home Screen** on iOS Safari or Android/Desktop Chrome.

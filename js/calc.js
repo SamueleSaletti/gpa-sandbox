@@ -214,3 +214,64 @@ export function formatDelta(delta, decimals = 2) {
   }
   return { text: `${(0).toFixed(decimals)}`, tone: 'neutral' };
 }
+
+export const FORECAST_GRADES = Object.freeze([
+  '18', '19', '20', '21', '22', '23', '24', '25',
+  '26', '27', '28', '29', '30', '30L',
+]);
+
+/**
+ * Computes the projected weighted average, graduation base, and delta against
+ * the current active weighted average for every possible grade (18..30, 30L)
+ * of a hypothetical upcoming exam with `forecastCfu` credits.
+ *
+ * @param {Array<object>} exams
+ * @param {number} forecastCfu
+ * @param {object} [settings]
+ * @returns {object}
+ */
+export function buildForecastTable(exams = [], forecastCfu = 6, settings = {}) {
+  const lodeValue = sanitizeLodeValue(settings.lodeValue);
+  const cfu = Number(forecastCfu);
+  const validCfu = Number.isFinite(cfu) && cfu > 0 ? cfu : 0;
+
+  const activeExams = exams.filter((e) => !e.excluded);
+  const current = computeMetricsSet(activeExams, lodeValue);
+  const currentSum =
+    current.weightedAvg !== null ? current.weightedAvg * current.gradedCfu : 0;
+
+  const rows = FORECAST_GRADES.map((grade) => {
+    const numericGrade = resolveNumericGrade(grade, lodeValue);
+    if (validCfu <= 0) {
+      return {
+        grade,
+        numericGrade,
+        weightedAvg: current.weightedAvg,
+        graduationBase: current.graduationBase,
+        delta: null,
+      };
+    }
+
+    const totalCfu = current.gradedCfu + validCfu;
+    const projectedWeightedAvg = (currentSum + numericGrade * validCfu) / totalCfu;
+    const projectedGradBase = (projectedWeightedAvg * 110) / 30;
+    const delta =
+      current.weightedAvg !== null ? projectedWeightedAvg - current.weightedAvg : null;
+
+    return {
+      grade,
+      numericGrade,
+      weightedAvg: projectedWeightedAvg,
+      graduationBase: projectedGradBase,
+      delta,
+    };
+  });
+
+  return {
+    lodeValue,
+    forecastCfu: validCfu,
+    currentWeightedAvg: current.weightedAvg,
+    currentGradedCfu: current.gradedCfu,
+    rows,
+  };
+}

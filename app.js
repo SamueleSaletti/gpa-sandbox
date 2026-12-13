@@ -2,6 +2,7 @@ import {
   resolveNumericGrade,
   calculateDashboardStats,
   buildWeightedTrendSeries,
+  buildForecastTable,
   formatDelta,
 } from './js/calc.js';
 import {
@@ -12,7 +13,6 @@ import {
   exportStateAsJson,
   parseImportedJson,
   exportExamsAsCsv,
-  getDemoExams,
 } from './js/storage.js';
 
 const GRADE_OPTIONS = [
@@ -26,6 +26,7 @@ const MASK = '\u2022\u2022\u2022';
 // Application State
 // ---------------------------------------------------------------------------
 let state = loadState();
+let activeView = 'home';
 let activeFilter = 'all';
 let activeSort = 'date-desc';
 let chartInstance = null;
@@ -33,7 +34,7 @@ let toastTimer = null;
 
 // Modal draft state
 let formGrade = '28';
-let formStatus = 'passed';
+let forecastCfu = 9;
 let deleteArmed = false;
 let clearAllArmed = false;
 
@@ -43,15 +44,22 @@ let clearAllArmed = false;
 const el = {
   metaThemeColor: document.getElementById('meta-theme-color'),
   headerWhatIfPill: document.getElementById('header-whatif-pill'),
+  viewHome: document.getElementById('view-home'),
+  viewExams: document.getElementById('view-exams'),
+  navTabs: document.querySelectorAll('.nav-tab'),
+  navExamsBadge: document.getElementById('nav-exams-badge'),
+
   whatIfBanner: document.getElementById('whatif-banner'),
   whatIfBannerText: document.getElementById('whatif-banner-text'),
   btnResetWhatIf: document.getElementById('btn-reset-whatif'),
+  examsMiniWeighted: document.getElementById('exams-mini-weighted'),
+  examsMiniDelta: document.getElementById('exams-mini-delta'),
+  btnExamsResetWhatIf: document.getElementById('btn-exams-reset-whatif'),
 
   btnPrivacyToggle: document.getElementById('btn-privacy-toggle'),
-  btnQuickPrivacy: document.getElementById('btn-quick-privacy'),
-  quickPrivacyLabel: document.getElementById('quick-privacy-label'),
   btnThemeToggle: document.getElementById('btn-theme-toggle'),
   btnSettingsOpen: document.getElementById('btn-settings-open'),
+  btnOpenForecast: document.getElementById('btn-open-forecast'),
 
   metricWeightedAvg: document.getElementById('metric-weighted-avg'),
   metricWeightedBaseline: document.getElementById('metric-weighted-baseline'),
@@ -81,7 +89,6 @@ const el = {
   emptyLibrettoState: document.getElementById('empty-libretto-state'),
   emptyFilterState: document.getElementById('empty-filter-state'),
   btnEmptyAdd: document.getElementById('btn-empty-add'),
-  btnEmptyDemo: document.getElementById('btn-empty-demo'),
   btnAddExam: document.getElementById('btn-add-exam'),
 
   examModalBackdrop: document.getElementById('exam-modal-backdrop'),
@@ -94,10 +101,15 @@ const el = {
   examFormError: document.getElementById('exam-form-error'),
   gradeGrid: document.getElementById('grade-grid'),
   gradeSelectedLabel: document.getElementById('grade-selected-label'),
-  statusOptions: document.querySelectorAll('.status-option'),
   cfuChips: document.querySelectorAll('.cfu-chip'),
   btnDeleteExam: document.getElementById('btn-delete-exam'),
   btnDeleteExamLabel: document.getElementById('btn-delete-exam-label'),
+
+  forecastModalBackdrop: document.getElementById('forecast-modal-backdrop'),
+  forecastBaselineSubtitle: document.getElementById('forecast-baseline-subtitle'),
+  forecastCfuInput: document.getElementById('forecast-cfu-input'),
+  forecastCfuChips: document.querySelectorAll('.forecast-cfu-chip'),
+  forecastTableBody: document.getElementById('forecast-table-body'),
 
   settingsModalBackdrop: document.getElementById('settings-modal-backdrop'),
   settingsLodeValue: document.getElementById('settings-lode-value'),
@@ -107,7 +119,6 @@ const el = {
   btnExportJson: document.getElementById('btn-export-json'),
   inputImportJson: document.getElementById('input-import-json'),
   btnExportCsv: document.getElementById('btn-export-csv'),
-  btnLoadDemo: document.getElementById('btn-load-demo'),
   btnClearAll: document.getElementById('btn-clear-all'),
   btnClearAllLabel: document.getElementById('btn-clear-all-label'),
 
@@ -189,9 +200,34 @@ function applyPrivacyControls() {
   el.btnPrivacyToggle.innerHTML = isPrivate
     ? '<i data-lucide="shield" class="h-4 w-4"></i>'
     : '<i data-lucide="shield-off" class="h-4 w-4"></i>';
+}
 
-  el.quickPrivacyLabel.textContent = isPrivate ? 'Show Grades' : 'Hide Grades';
-  el.btnQuickPrivacy.classList.toggle('text-emerald-400', isPrivate);
+function renderNavigation() {
+  const isHome = activeView === 'home';
+  el.viewHome.classList.toggle('hidden', !isHome);
+  el.viewExams.classList.toggle('hidden', isHome);
+  el.navExamsBadge.textContent = String(state.exams.length);
+
+  el.navTabs.forEach((tab) => {
+    const isActive = tab.dataset.navView === activeView;
+    tab.setAttribute('aria-current', isActive ? 'page' : 'false');
+    tab.className = `nav-tab tactile flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs font-bold ${
+      isActive
+        ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
+        : 'text-secondary-token hover:text-primary-token'
+    }`;
+  });
+}
+
+function switchView(view) {
+  activeView = view === 'exams' ? 'exams' : 'home';
+  renderNavigation();
+  if (activeView === 'home') {
+    const stats = calculateDashboardStats(state.exams, state.settings);
+    renderTrendChart(stats);
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  refreshIcons();
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +292,7 @@ function renderDashboard(stats) {
   el.metricWeightedAvg.textContent = formatMetric(simulated.weightedAvg);
   el.metricArithmeticAvg.textContent = formatMetric(simulated.arithmeticAvg);
   el.metricGradBase.textContent = formatMetric(simulated.graduationBase);
+  el.examsMiniWeighted.textContent = formatMetric(simulated.weightedAvg);
 
   if (isWhatIfActive && baseline.weightedAvg !== null) {
     el.metricWeightedBaseline.textContent = `Official baseline: ${
@@ -268,6 +305,8 @@ function renderDashboard(stats) {
 
   // Delta Badges
   renderDeltaBadge(el.deltaWeightedAvg, deltas.weightedAvg, 2);
+  renderDeltaBadge(el.examsMiniDelta, deltas.weightedAvg, 2);
+  el.btnExamsResetWhatIf.classList.toggle('hidden', stats.excludedCount === 0);
   renderDeltaBadge(el.deltaArithmeticAvg, deltas.arithmeticAvg, 2);
   renderDeltaBadge(el.deltaGradBase, deltas.graduationBase, 2);
   renderDeltaBadge(
@@ -488,22 +527,18 @@ function getGradeBadgeClasses(exam, isPrivate) {
 function renderFilterPills() {
   const counts = {
     all: state.exams.length,
-    passed: state.exams.filter((e) => e.status === 'passed').length,
-    planned: state.exams.filter((e) => e.status === 'planned').length,
     excluded: state.exams.filter((e) => e.excluded).length,
   };
 
   const labels = {
     all: 'All',
-    passed: 'Passed',
-    planned: 'Planned',
     excluded: 'Excluded',
   };
 
   el.filterChips.forEach((chip) => {
     const key = chip.dataset.filter;
     const isActive = key === activeFilter;
-    chip.textContent = `${labels[key]} (${counts[key]})`;
+    chip.textContent = `${labels[key]} (${counts[key] ?? 0})`;
     chip.setAttribute('aria-selected', String(isActive));
     chip.className = `filter-chip tactile tabular-nums shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold ${
       isActive
@@ -650,12 +685,16 @@ function renderExamList() {
 function renderApp() {
   applyTheme();
   applyPrivacyControls();
+  renderNavigation();
 
   const stats = calculateDashboardStats(state.exams, state.settings);
   renderDashboard(stats);
   renderTrendChart(stats);
   renderExamList();
   renderSettingsControls();
+  if (el.forecastModalBackdrop.classList.contains('is-open')) {
+    renderForecastModal();
+  }
   refreshIcons();
 }
 
@@ -704,19 +743,6 @@ function renderGradePicker() {
   }
 }
 
-function renderStatusPicker() {
-  el.statusOptions.forEach((btn) => {
-    const isActive = btn.dataset.statusOption === formStatus;
-    btn.className = `status-option tactile rounded-xl py-2 text-xs font-bold ${
-      isActive
-        ? formStatus === 'planned'
-          ? 'bg-indigo-500 text-white shadow-sm'
-          : 'bg-emerald-500 text-slate-950 shadow-sm'
-        : 'text-secondary-token hover:text-primary-token'
-    }`;
-  });
-}
-
 function openExamModal(examId = null) {
   deleteArmed = false;
   el.btnDeleteExamLabel.textContent = 'Delete';
@@ -731,7 +757,6 @@ function openExamModal(examId = null) {
     el.examCfuInput.value = String(existing.cfu);
     el.examDateInput.value = existing.date;
     formGrade = existing.grade;
-    formStatus = existing.status;
     el.btnDeleteExam.classList.remove('hidden');
     el.btnDeleteExam.classList.add('inline-flex');
   } else {
@@ -741,13 +766,11 @@ function openExamModal(examId = null) {
     el.examCfuInput.value = '9';
     el.examDateInput.value = new Date().toISOString().slice(0, 10);
     formGrade = '28';
-    formStatus = 'passed';
     el.btnDeleteExam.classList.add('hidden');
     el.btnDeleteExam.classList.remove('inline-flex');
   }
 
   renderGradePicker();
-  renderStatusPicker();
   el.examModalBackdrop.classList.add('is-open');
   refreshIcons();
   setTimeout(() => el.examNameInput.focus(), 80);
@@ -770,7 +793,7 @@ function handleExamSubmit(ev) {
     grade: formGrade,
     cfu: el.examCfuInput.value,
     date: el.examDateInput.value,
-    status: formStatus,
+    status: 'passed',
     excluded: existing ? existing.excluded : false,
   });
 
@@ -810,6 +833,124 @@ function handleExamDelete() {
   if (removed) {
     showToast(`Deleted "${removed.name}"`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Forecast Simulator Screen (18..30L impact table)
+// ---------------------------------------------------------------------------
+function renderForecastModal() {
+  const isPrivate = state.settings.privacyMode;
+  const table = buildForecastTable(state.exams, forecastCfu, state.settings);
+
+  if (document.activeElement !== el.forecastCfuInput) {
+    el.forecastCfuInput.value = String(forecastCfu);
+  }
+
+  el.forecastCfuChips.forEach((chip) => {
+    const chipCfu = Number(chip.dataset.forecastCfu);
+    const isActive = chipCfu === Number(forecastCfu);
+    chip.className = `forecast-cfu-chip tactile flex-1 rounded-xl py-2 text-xs font-semibold tabular-nums ${
+      isActive
+        ? 'bg-indigo-500/25 text-indigo-300 ring-1 ring-indigo-500/40'
+        : 'app-elevated text-secondary-token hover:text-primary-token'
+    }`;
+  });
+
+  if (table.currentWeightedAvg !== null) {
+    const avgLabel = isPrivate ? MASK : table.currentWeightedAvg.toFixed(2);
+    el.forecastBaselineSubtitle.textContent = `Current Media: ${avgLabel} (${table.currentGradedCfu} graded CFU)`;
+  } else {
+    el.forecastBaselineSubtitle.textContent = 'No graded exams yet — showing standalone score';
+  }
+
+  el.forecastTableBody.innerHTML = '';
+
+  if (table.forecastCfu <= 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 3;
+    td.className = 'px-4 py-8 text-center text-xs text-muted-token';
+    td.textContent = 'Enter a CFU weight greater than 0 to simulate outcomes.';
+    tr.appendChild(td);
+    el.forecastTableBody.appendChild(tr);
+    return;
+  }
+
+  // Show highest grades (30L down to 18) at the top
+  const rowsDesc = [...table.rows].reverse();
+  const fragment = document.createDocumentFragment();
+
+  for (const row of rowsDesc) {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-white/[0.02] transition-colors';
+
+    // Column 1: Grade
+    const tdGrade = document.createElement('td');
+    tdGrade.className = 'px-3.5 py-2.5';
+    const badge = document.createElement('span');
+    badge.className = `tabular-nums inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold ${
+      row.grade === '30L'
+        ? 'bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/30'
+        : Number(row.grade) >= 28
+        ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
+        : 'app-elevated text-primary-token'
+    }`;
+    badge.textContent = row.grade;
+    tdGrade.appendChild(badge);
+    if (row.grade === '30L' && table.lodeValue !== 30) {
+      const hint = document.createElement('span');
+      hint.className = 'ml-1.5 tabular-nums text-[11px] text-muted-token';
+      hint.textContent = `(${table.lodeValue})`;
+      tdGrade.appendChild(hint);
+    }
+
+    // Column 2: Resulting Weighted Average + Base di Laurea
+    const tdMedia = document.createElement('td');
+    tdMedia.className = 'px-3.5 py-2.5 tabular-nums';
+    const mediaMain = document.createElement('span');
+    mediaMain.className = 'font-bold text-primary-token';
+    mediaMain.textContent = isPrivate
+      ? MASK
+      : row.weightedAvg !== null
+      ? row.weightedAvg.toFixed(2)
+      : '--';
+    tdMedia.appendChild(mediaMain);
+
+    if (!isPrivate && row.graduationBase !== null) {
+      const baseSub = document.createElement('span');
+      baseSub.className = 'ml-2 text-[11px] text-muted-token';
+      baseSub.textContent = `(${row.graduationBase.toFixed(1)}/110)`;
+      tdMedia.appendChild(baseSub);
+    }
+
+    // Column 3: Variation (Delta)
+    const tdDelta = document.createElement('td');
+    tdDelta.className = 'px-3.5 py-2.5 text-right';
+    const deltaSpan = document.createElement('span');
+    renderDeltaBadge(deltaSpan, row.delta, 2);
+    if (deltaSpan.className === 'hidden') {
+      deltaSpan.className = 'tabular-nums text-xs text-muted-token';
+      deltaSpan.textContent = '--';
+    }
+    tdDelta.appendChild(deltaSpan);
+
+    tr.appendChild(tdGrade);
+    tr.appendChild(tdMedia);
+    tr.appendChild(tdDelta);
+    fragment.appendChild(tr);
+  }
+
+  el.forecastTableBody.appendChild(fragment);
+}
+
+function openForecastModal() {
+  renderForecastModal();
+  el.forecastModalBackdrop.classList.add('is-open');
+  refreshIcons();
+}
+
+function closeForecastModal() {
+  el.forecastModalBackdrop.classList.remove('is-open');
 }
 
 // ---------------------------------------------------------------------------
@@ -893,22 +1034,20 @@ function bindEvents() {
     showToast(state.settings.privacyMode ? 'Privacy Mode enabled' : 'Privacy Mode disabled');
   };
   el.btnPrivacyToggle.addEventListener('click', togglePrivacy);
-  el.btnQuickPrivacy.addEventListener('click', togglePrivacy);
+
+  el.navTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      switchView(tab.dataset.navView);
+    });
+  });
 
   el.btnSettingsOpen.addEventListener('click', openSettingsModal);
+  el.btnOpenForecast.addEventListener('click', openForecastModal);
   el.btnAddExam.addEventListener('click', () => openExamModal());
   el.btnEmptyAdd.addEventListener('click', () => openExamModal());
 
-  const loadDemoData = () => {
-    state.exams = getDemoExams();
-    closeSettingsModal();
-    persistAndRender();
-    showToast('Loaded sample Italian Engineering Libretto.');
-  };
-  el.btnEmptyDemo.addEventListener('click', loadDemoData);
-  el.btnLoadDemo.addEventListener('click', loadDemoData);
-
   el.btnResetWhatIf.addEventListener('click', resetAllExclusions);
+  el.btnExamsResetWhatIf.addEventListener('click', resetAllExclusions);
 
   // Filter & Sort
   el.selectSort.addEventListener('change', (ev) => {
@@ -929,17 +1068,39 @@ function bindEvents() {
   el.examForm.addEventListener('submit', handleExamSubmit);
   el.btnDeleteExam.addEventListener('click', handleExamDelete);
 
-  el.statusOptions.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      formStatus = btn.dataset.statusOption === 'planned' ? 'planned' : 'passed';
-      renderStatusPicker();
-    });
-  });
-
   el.cfuChips.forEach((chip) => {
     chip.addEventListener('click', () => {
       el.examCfuInput.value = chip.dataset.cfuChip || '9';
     });
+  });
+
+  // Forecast Simulator Controls
+  el.forecastCfuChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      forecastCfu = Number(chip.dataset.forecastCfu) || 9;
+      el.forecastCfuInput.value = String(forecastCfu);
+      renderForecastModal();
+    });
+  });
+
+  el.forecastCfuInput.addEventListener('input', () => {
+    const val = Number(el.forecastCfuInput.value);
+    if (Number.isFinite(val) && val > 0 && val <= 60) {
+      forecastCfu = val;
+      renderForecastModal();
+    } else if (el.forecastCfuInput.value === '') {
+      forecastCfu = 0;
+      renderForecastModal();
+    }
+  });
+
+  el.forecastCfuInput.addEventListener('change', () => {
+    const val = Number(el.forecastCfuInput.value);
+    if (!Number.isFinite(val) || val <= 0 || val > 60) {
+      forecastCfu = 9;
+      el.forecastCfuInput.value = '9';
+      renderForecastModal();
+    }
   });
 
   // Settings Controls
@@ -1023,12 +1184,18 @@ function bindEvents() {
   document.querySelectorAll('[data-close-modal="exam"]').forEach((btn) => {
     btn.addEventListener('click', closeExamModal);
   });
+  document.querySelectorAll('[data-close-modal="forecast"]').forEach((btn) => {
+    btn.addEventListener('click', closeForecastModal);
+  });
   document.querySelectorAll('[data-close-modal="settings"]').forEach((btn) => {
     btn.addEventListener('click', closeSettingsModal);
   });
 
   el.examModalBackdrop.addEventListener('click', (ev) => {
     if (ev.target === el.examModalBackdrop) closeExamModal();
+  });
+  el.forecastModalBackdrop.addEventListener('click', (ev) => {
+    if (ev.target === el.forecastModalBackdrop) closeForecastModal();
   });
   el.settingsModalBackdrop.addEventListener('click', (ev) => {
     if (ev.target === el.settingsModalBackdrop) closeSettingsModal();
@@ -1037,6 +1204,7 @@ function bindEvents() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
       closeExamModal();
+      closeForecastModal();
       closeSettingsModal();
     }
   });

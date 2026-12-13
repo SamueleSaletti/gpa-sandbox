@@ -1,6 +1,6 @@
 /**
  * Local-only persistence layer (localStorage), schema sanitization,
- * JSON backup import/export, CSV export, and realistic sample data.
+ * JSON backup import/export, and CSV export.
  */
 
 import { resolveNumericGrade, sanitizeLodeValue } from './calc.js';
@@ -235,87 +235,4 @@ export function exportExamsAsCsv(exams, lodeValue = 30) {
   });
 
   return [header.join(','), ...rows].join('\r\n');
-}
-
-/**
- * Realistic sample dataset for Italian Computer Engineering (Ingegneria Informatica).
- * Includes 30L, Idoneità, and 1 Planned forecast exam.
- *
- * @returns {Array<object>}
- */
-export function getDemoExams() {
-  return [
-    {
-      id: 'demo_1',
-      name: 'Analisi Matematica I',
-      grade: '26',
-      cfu: 12,
-      date: '2025-02-12',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_2',
-      name: 'Fondamenti di Informatica',
-      grade: '30',
-      cfu: 9,
-      date: '2025-02-24',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_3',
-      name: 'Algebra Lineare e Geometria',
-      grade: '27',
-      cfu: 6,
-      date: '2025-06-18',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_4',
-      name: 'Lingua Inglese B2',
-      grade: 'IDONEO',
-      cfu: 3,
-      date: '2025-07-02',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_5',
-      name: 'Algoritmi e Strutture Dati',
-      grade: '30L',
-      cfu: 12,
-      date: '2025-09-15',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_6',
-      name: 'Basi di Dati',
-      grade: '29',
-      cfu: 9,
-      date: '2026-01-28',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_7',
-      name: 'Sistemi Operativi',
-      grade: '28',
-      cfu: 9,
-      date: '2026-06-22',
-      status: 'passed',
-      excluded: false,
-    },
-    {
-      id: 'demo_8',
-      name: 'Ingegneria del Software',
-      grade: '30',
-      cfu: 9,
-      date: '2027-01-20',
-      status: 'planned',
-      excluded: false,
-    },
-  ];
 }

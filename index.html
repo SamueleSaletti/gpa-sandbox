@@ -117,289 +117,350 @@
 
     <!-- Main Container -->
     <main class="mx-auto max-w-3xl space-y-5 px-4 pb-28 pt-5 sm:px-6">
-      <!-- What-If Active Banner -->
-      <section
-        id="whatif-banner"
-        class="hidden items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm"
-      >
-        <div class="flex items-center gap-2.5 min-w-0">
-          <i data-lucide="sparkles" class="h-4 w-4 shrink-0 text-amber-400"></i>
-          <p id="whatif-banner-text" class="text-secondary-token leading-snug">
-            Simulating career impact against your official baseline.
-          </p>
-        </div>
-        <button
-          id="btn-reset-whatif"
-          type="button"
-          class="tactile hidden shrink-0 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/30"
+      <!-- ===================================================================
+           VIEW 1: HOME (Averages, Forecast Trigger, Trend Chart)
+           =================================================================== -->
+      <div id="view-home" class="space-y-5">
+        <!-- What-If Active Banner -->
+        <section
+          id="whatif-banner"
+          class="hidden items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm"
         >
-          Un-hide All
-        </button>
-      </section>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <i data-lucide="sparkles" class="h-4 w-4 shrink-0 text-amber-400"></i>
+            <p id="whatif-banner-text" class="text-secondary-token leading-snug">
+              Simulating career impact against your official baseline.
+            </p>
+          </div>
+          <button
+            id="btn-reset-whatif"
+            type="button"
+            class="tactile hidden shrink-0 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/30"
+          >
+            Un-hide All
+          </button>
+        </section>
 
-      <!-- Executive Dashboard Hero Card -->
-      <section aria-label="Academic Summary" class="app-card rounded-3xl p-5 sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <!-- Weighted Average -->
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold uppercase tracking-wider text-muted-token">
-                Media Ponderata
-              </span>
-              <span class="rounded-md app-elevated px-1.5 py-0.5 text-[10px] font-semibold text-secondary-token">
-                Weighted
-              </span>
+        <!-- Executive Dashboard Hero Card -->
+        <section aria-label="Academic Summary" class="app-card rounded-3xl p-5 sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <!-- Weighted Average -->
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-muted-token">
+                  Media Ponderata
+                </span>
+                <span class="rounded-md app-elevated px-1.5 py-0.5 text-[10px] font-semibold text-secondary-token">
+                  Weighted
+                </span>
+              </div>
+              <div class="mt-1.5 flex items-baseline gap-2.5">
+                <span
+                  id="metric-weighted-avg"
+                  class="tabular-nums text-4xl font-extrabold tracking-tight text-primary-token sm:text-5xl"
+                >
+                  --
+                </span>
+                <span class="tabular-nums text-sm font-semibold text-muted-token">/ 30</span>
+                <span id="delta-weighted-avg" class="hidden"></span>
+              </div>
+              <p id="metric-weighted-baseline" class="mt-1 hidden text-xs tabular-nums text-muted-token"></p>
             </div>
-            <div class="mt-1.5 flex items-baseline gap-2.5">
+
+            <!-- Status Pill -->
+            <div class="flex flex-col items-end gap-1.5">
               <span
-                id="metric-weighted-avg"
-                class="tabular-nums text-4xl font-extrabold tracking-tight text-primary-token sm:text-5xl"
+                id="metric-exam-count-pill"
+                class="tabular-nums inline-flex items-center gap-1.5 rounded-full app-elevated px-3 py-1 text-xs font-semibold text-secondary-token"
               >
-                --
+                0 exams
               </span>
-              <span class="tabular-nums text-sm font-semibold text-muted-token">/ 30</span>
-              <span id="delta-weighted-avg" class="hidden"></span>
+              <span class="tabular-nums text-[11px] font-medium text-muted-token">
+                30L = <span id="hero-lode-weight">30</span>
+              </span>
             </div>
-            <p id="metric-weighted-baseline" class="mt-1 hidden text-xs tabular-nums text-muted-token"></p>
           </div>
 
-          <!-- Status Pill -->
-          <div class="flex flex-col items-end gap-1.5">
-            <span
-              id="metric-exam-count-pill"
-              class="tabular-nums inline-flex items-center gap-1.5 rounded-full app-elevated px-3 py-1 text-xs font-semibold text-secondary-token"
+          <!-- Secondary KPIs Grid -->
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            <!-- Arithmetic Average -->
+            <div class="app-elevated rounded-2xl p-3.5 sm:p-4">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-token">
+                  Media Aritmetica
+                </span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-baseline gap-2">
+                <span
+                  id="metric-arithmetic-avg"
+                  class="tabular-nums text-2xl font-bold tracking-tight text-primary-token"
+                >
+                  --
+                </span>
+                <span id="delta-arithmetic-avg" class="hidden"></span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-muted-token">Unweighted average</p>
+            </div>
+
+            <!-- Graduation Base Score -->
+            <div class="app-elevated rounded-2xl p-3.5 sm:p-4">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-token">
+                  Base di Laurea
+                </span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-baseline gap-2">
+                <span
+                  id="metric-grad-base"
+                  class="tabular-nums text-2xl font-bold tracking-tight text-primary-token"
+                >
+                  --
+                </span>
+                <span class="tabular-nums text-xs font-semibold text-muted-token">/ 110</span>
+                <span id="delta-grad-base" class="hidden"></span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-muted-token">Weighted &times; 110 / 30</p>
+            </div>
+          </div>
+
+          <!-- Animated CFU Progress Bar -->
+          <div class="mt-5 pt-4 border-t border-subtle-token">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-secondary-token">CFU Progress</span>
+                <span id="delta-cfu" class="hidden"></span>
+              </div>
+              <div class="tabular-nums text-xs font-bold text-primary-token">
+                <span id="metric-cfu-current">0</span>
+                <span class="text-muted-token font-medium">/ <span id="metric-cfu-target">180</span> CFU</span>
+                <span id="metric-cfu-pct" class="ml-1.5 text-emerald-400">(0%)</span>
+              </div>
+            </div>
+
+            <div
+              class="relative mt-2.5 h-3 w-full overflow-hidden rounded-full app-elevated"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="180"
+              aria-valuenow="0"
+              id="cfu-progress-track"
             >
-              0 exams
+              <div
+                id="cfu-bar-simulated"
+                class="cfu-bar-fill absolute inset-y-0 left-0 rounded-full bg-indigo-400/50"
+                style="width: 0%"
+              ></div>
+              <div
+                id="cfu-bar-baseline"
+                class="cfu-bar-fill relative h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400"
+                style="width: 0%"
+              ></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Forecast Simulator Action Button -->
+        <section aria-label="Forecast Simulator Trigger">
+          <button
+            id="btn-open-forecast"
+            type="button"
+            class="tactile app-card flex w-full items-center justify-between gap-4 rounded-3xl p-4 sm:p-5 text-left hover:border-emerald-500/40"
+          >
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
+                <i data-lucide="calculator" class="h-5 w-5"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-sm font-bold tracking-tight text-primary-token sm:text-base">
+                  Forecast Next Exam
+                </h2>
+                <p class="truncate text-xs text-muted-token">
+                  Simulate 18&ndash;30L outcomes &amp; live media delta for any CFU weight
+                </p>
+              </div>
+            </div>
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-xl bg-indigo-500/15 px-3 py-1.5 text-xs font-bold text-indigo-400">
+              Simulate
+              <i data-lucide="chevron-right" class="h-3.5 w-3.5"></i>
             </span>
-            <span class="tabular-nums text-[11px] font-medium text-muted-token">
-              30L = <span id="hero-lode-weight">30</span>
-            </span>
-          </div>
-        </div>
+          </button>
+        </section>
 
-        <!-- Secondary KPIs Grid -->
-        <div class="mt-5 grid grid-cols-2 gap-3">
-          <!-- Arithmetic Average -->
-          <div class="app-elevated rounded-2xl p-3.5 sm:p-4">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-token">
-                Media Aritmetica
-              </span>
-            </div>
-            <div class="mt-1 flex flex-wrap items-baseline gap-2">
-              <span
-                id="metric-arithmetic-avg"
-                class="tabular-nums text-2xl font-bold tracking-tight text-primary-token"
-              >
-                --
-              </span>
-              <span id="delta-arithmetic-avg" class="hidden"></span>
-            </div>
-            <p class="mt-0.5 text-[11px] text-muted-token">Unweighted average</p>
-          </div>
-
-          <!-- Graduation Base Score -->
-          <div class="app-elevated rounded-2xl p-3.5 sm:p-4">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-token">
-                Base di Laurea
-              </span>
-            </div>
-            <div class="mt-1 flex flex-wrap items-baseline gap-2">
-              <span
-                id="metric-grad-base"
-                class="tabular-nums text-2xl font-bold tracking-tight text-primary-token"
-              >
-                --
-              </span>
-              <span class="tabular-nums text-xs font-semibold text-muted-token">/ 110</span>
-              <span id="delta-grad-base" class="hidden"></span>
-            </div>
-            <p class="mt-0.5 text-[11px] text-muted-token">Weighted &times; 110 / 30</p>
-          </div>
-        </div>
-
-        <!-- Animated CFU Progress Bar -->
-        <div class="mt-5 pt-4 border-t border-subtle-token">
+        <!-- Trend Chart Card -->
+        <section aria-label="Grade Trend Chart" class="app-card rounded-3xl p-5 sm:p-6">
           <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold tracking-tight text-primary-token sm:text-base">
+                Weighted Average Trend
+              </h2>
+              <p class="text-xs text-muted-token">
+                Exam-by-exam progression (excludes Idoneit&agrave; &amp; obscured exams)
+              </p>
+            </div>
+            <span
+              id="chart-points-badge"
+              class="tabular-nums rounded-xl app-elevated px-2.5 py-1 text-[11px] font-semibold text-secondary-token"
+            >
+              0 pts
+            </span>
+          </div>
+
+          <div class="relative mt-4 h-52 w-full sm:h-60">
+            <canvas id="trend-chart"></canvas>
+            <div
+              id="chart-empty-state"
+              class="absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-dashed border-subtle-token text-center px-4"
+            >
+              <i data-lucide="trending-up" class="h-6 w-6 text-muted-token"></i>
+              <p class="mt-2 text-xs font-medium text-secondary-token">
+                Add at least one graded exam to plot your Media Ponderata curve.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===================================================================
+           VIEW 2: EXAMS LEDGER (Separate Screen + What-If Obscuring)
+           =================================================================== -->
+      <div id="view-exams" class="hidden space-y-4">
+        <!-- Compact Live Summary Pill in Exams View -->
+        <section class="app-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <div class="flex items-baseline gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-muted-token">
+              Media
+            </span>
+            <span id="exams-mini-weighted" class="tabular-nums text-lg font-extrabold text-primary-token">
+              --
+            </span>
+            <span id="exams-mini-delta" class="hidden"></span>
+          </div>
+          <button
+            id="btn-exams-reset-whatif"
+            type="button"
+            class="tactile hidden rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/30"
+          >
+            Un-hide All
+          </button>
+        </section>
+
+        <section aria-label="Exam Ledger" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold tracking-tight text-primary-token">
+                Exams &amp; What-If Simulator
+              </h2>
+              <p class="text-xs text-muted-token">
+                Tap the <span class="font-semibold text-secondary-token">Eye</span> button to obscure an exam from your average.
+              </p>
+            </div>
+
             <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-secondary-token">CFU Progress</span>
-              <span id="delta-cfu" class="hidden"></span>
+              <select
+                id="select-sort"
+                aria-label="Sort exams"
+                class="rounded-xl app-elevated px-2.5 py-1.5 text-xs font-semibold text-secondary-token focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              >
+                <option value="date-desc">Newest first</option>
+                <option value="date-asc">Oldest first</option>
+                <option value="grade-desc">Highest grade</option>
+                <option value="cfu-desc">Highest CFU</option>
+              </select>
             </div>
-            <div class="tabular-nums text-xs font-bold text-primary-token">
-              <span id="metric-cfu-current">0</span>
-              <span class="text-muted-token font-medium">/ <span id="metric-cfu-target">180</span> CFU</span>
-              <span id="metric-cfu-pct" class="ml-1.5 text-emerald-400">(0%)</span>
-            </div>
           </div>
 
-          <div
-            class="relative mt-2.5 h-3 w-full overflow-hidden rounded-full app-elevated"
-            role="progressbar"
-            aria-valuemin="0"
-            aria-valuemax="180"
-            aria-valuenow="0"
-            id="cfu-progress-track"
-          >
-            <!-- Simulated / Planned outer bar -->
-            <div
-              id="cfu-bar-simulated"
-              class="cfu-bar-fill absolute inset-y-0 left-0 rounded-full bg-indigo-400/50"
-              style="width: 0%"
-            ></div>
-            <!-- Official baseline acquired CFU bar -->
-            <div
-              id="cfu-bar-baseline"
-              class="cfu-bar-fill relative h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400"
-              style="width: 0%"
-            ></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Trend Chart Card -->
-      <section aria-label="Grade Trend Chart" class="app-card rounded-3xl p-5 sm:p-6">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-bold tracking-tight text-primary-token sm:text-base">
-              Weighted Average Trend
-            </h2>
-            <p class="text-xs text-muted-token">
-              Exam-by-exam progression (excludes Idoneit&agrave; &amp; obscured exams)
-            </p>
-          </div>
-          <span
-            id="chart-points-badge"
-            class="tabular-nums rounded-xl app-elevated px-2.5 py-1 text-[11px] font-semibold text-secondary-token"
-          >
-            0 pts
-          </span>
-        </div>
-
-        <div class="relative mt-4 h-52 w-full sm:h-60">
-          <canvas id="trend-chart"></canvas>
-          <div
-            id="chart-empty-state"
-            class="absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-dashed border-subtle-token text-center px-4"
-          >
-            <i data-lucide="trending-up" class="h-6 w-6 text-muted-token"></i>
-            <p class="mt-2 text-xs font-medium text-secondary-token">
-              Add at least one graded exam to plot your Media Ponderata curve.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Exam List Section -->
-      <section aria-label="Exam Ledger" class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-base font-bold tracking-tight text-primary-token">
-              Exams &amp; What-If Simulator
-            </h2>
-            <p class="text-xs text-muted-token">
-              Tap the <span class="font-semibold text-secondary-token">Eye</span> button to obscure an exam and preview the impact.
-            </p>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <select
-              id="select-sort"
-              aria-label="Sort exams"
-              class="rounded-xl app-elevated px-2.5 py-1.5 text-xs font-semibold text-secondary-token focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-            >
-              <option value="date-desc">Newest first</option>
-              <option value="date-asc">Oldest first</option>
-              <option value="grade-desc">Highest grade</option>
-              <option value="cfu-desc">Highest CFU</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Filter Pills -->
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Filter exams">
-          <button type="button" data-filter="all" class="filter-chip tactile shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold">
-            All
-          </button>
-          <button type="button" data-filter="passed" class="filter-chip tactile shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold">
-            Passed
-          </button>
-          <button type="button" data-filter="planned" class="filter-chip tactile shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold">
-            Planned
-          </button>
-          <button type="button" data-filter="excluded" class="filter-chip tactile shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold">
-            Excluded
-          </button>
-        </div>
-
-        <!-- Empty State (shown when 0 exams exist) -->
-        <div
-          id="empty-libretto-state"
-          class="hidden app-card rounded-3xl px-6 py-10 text-center"
-        >
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
-            <i data-lucide="graduation-cap" class="h-6 w-6"></i>
-          </div>
-          <h3 class="mt-4 text-base font-bold text-primary-token">
-            Your Libretto is empty
-          </h3>
-          <p class="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-secondary-token">
-            Start tracking your university career locally on this device, or load a sample Engineering dataset to explore the dashboard and What-If simulator.
-          </p>
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              id="btn-empty-add"
-              type="button"
-              class="tactile inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm hover:bg-emerald-400"
-            >
-              <i data-lucide="plus" class="h-4 w-4"></i>
-              Add First Exam
+          <!-- Filter Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Filter exams">
+            <button type="button" data-filter="all" class="filter-chip tactile shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold">
+              All
             </button>
-            <button
-              id="btn-empty-demo"
-              type="button"
-              class="tactile inline-flex items-center gap-2 rounded-2xl app-elevated px-4 py-2.5 text-xs font-semibold text-primary-token hover:opacity-90"
-            >
-              <i data-lucide="sparkles" class="h-4 w-4 text-indigo-400"></i>
-              Load Demo Libretto
+            <button type="button" data-filter="excluded" class="filter-chip tactile shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold">
+              Excluded
             </button>
           </div>
-        </div>
 
-        <!-- Filtered Empty State -->
-        <div
-          id="empty-filter-state"
-          class="hidden app-card rounded-2xl px-4 py-8 text-center text-xs text-muted-token"
-        >
-          No exams match this filter.
-        </div>
+          <!-- Empty State (shown when 0 exams exist) -->
+          <div
+            id="empty-libretto-state"
+            class="hidden app-card rounded-3xl px-6 py-10 text-center"
+          >
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+              <i data-lucide="graduation-cap" class="h-6 w-6"></i>
+            </div>
+            <h3 class="mt-4 text-base font-bold text-primary-token">
+              Your Libretto is empty
+            </h3>
+            <p class="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-secondary-token">
+              Add your completed university exams to track your Media Ponderata, Base di Laurea, and CFU progress offline.
+            </p>
+            <div class="mt-5 flex items-center justify-center">
+              <button
+                id="btn-empty-add"
+                type="button"
+                class="tactile inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm hover:bg-emerald-400"
+              >
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                Add First Exam
+              </button>
+            </div>
+          </div>
 
-        <!-- Exam Cards List -->
-        <ul id="exam-list" class="space-y-2.5"></ul>
-      </section>
+          <!-- Filtered Empty State -->
+          <div
+            id="empty-filter-state"
+            class="hidden app-card rounded-2xl px-4 py-8 text-center text-xs text-muted-token"
+          >
+            No exams match this filter.
+          </div>
+
+          <!-- Exam Cards List -->
+          <ul id="exam-list" class="space-y-2.5"></ul>
+        </section>
+      </div>
     </main>
 
-    <!-- Floating Bottom Action Bar -->
+    <!-- Floating Bottom Navigation & Add Bar -->
     <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-safe">
-      <div class="pointer-events-auto flex w-full max-w-md items-center justify-between gap-2 rounded-full glass-pill p-1.5 shadow-2xl">
+      <nav
+        aria-label="Primary Navigation"
+        class="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1.5 rounded-full glass-pill p-1.5 shadow-2xl"
+      >
         <button
-          id="btn-quick-privacy"
+          id="nav-tab-home"
           type="button"
-          class="tactile flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold text-secondary-token hover:text-primary-token"
+          data-nav-view="home"
+          aria-current="page"
+          class="nav-tab tactile flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs font-bold"
         >
-          <i data-lucide="eye-off" class="h-4 w-4"></i>
-          <span id="quick-privacy-label">Hide Grades</span>
+          <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
+          <span>Home</span>
+        </button>
+
+        <button
+          id="nav-tab-exams"
+          type="button"
+          data-nav-view="exams"
+          class="nav-tab tactile flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs font-bold"
+        >
+          <i data-lucide="book-open" class="h-4 w-4"></i>
+          <span>Exams</span>
+          <span
+            id="nav-exams-badge"
+            class="tabular-nums rounded-full app-elevated px-1.5 py-0.5 text-[10px] font-bold"
+          >
+            0
+          </span>
         </button>
 
         <button
           id="btn-add-exam"
           type="button"
-          class="tactile flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400"
+          class="tactile flex items-center justify-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400"
         >
           <i data-lucide="plus" class="h-4 w-4"></i>
-          Add Exam
+          <span>Add</span>
         </button>
-      </div>
+      </nav>
     </div>
 
     <!-- =====================================================================
@@ -445,27 +506,6 @@
               placeholder="e.g. Analisi Matematica I"
               class="mt-1.5 w-full rounded-2xl app-elevated px-3.5 py-2.5 text-sm font-medium text-primary-token placeholder:text-muted-token focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
             />
-          </div>
-
-          <!-- Status Segmented Control -->
-          <div>
-            <span class="block text-xs font-semibold text-secondary-token">Status</span>
-            <div class="mt-1.5 grid grid-cols-2 gap-2 rounded-2xl app-elevated p-1">
-              <button
-                type="button"
-                data-status-option="passed"
-                class="status-option tactile rounded-xl py-2 text-xs font-bold"
-              >
-                Passed (Official)
-              </button>
-              <button
-                type="button"
-                data-status-option="planned"
-                class="status-option tactile rounded-xl py-2 text-xs font-bold"
-              >
-                Planned / Forecast
-              </button>
-            </div>
           </div>
 
           <!-- Grade Picker -->
@@ -546,6 +586,78 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Slide-up Screen: Forecast Simulator (18..30L impact table)
+         ===================================================================== -->
+    <div
+      id="forecast-modal-backdrop"
+      class="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="forecast-modal-title"
+    >
+      <div class="sheet-panel w-full max-w-lg rounded-t-3xl p-5 sm:rounded-3xl sm:p-6 max-h-[92vh] flex flex-col">
+        <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden"></div>
+
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 id="forecast-modal-title" class="text-lg font-bold tracking-tight text-primary-token">
+              Grade Forecast
+            </h2>
+            <p id="forecast-baseline-subtitle" class="tabular-nums text-xs text-muted-token">
+              Current Media: --
+            </p>
+          </div>
+          <button
+            type="button"
+            data-close-modal="forecast"
+            aria-label="Close forecast simulator"
+            class="tactile flex h-9 w-9 items-center justify-center rounded-xl app-elevated text-secondary-token hover:text-primary-token"
+          >
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+
+        <!-- Hypothetical Exam CFU Selector -->
+        <div class="mt-4">
+          <label for="forecast-cfu-input" class="block text-xs font-semibold text-secondary-token">
+            Simulated Exam CFU Weight
+          </label>
+          <div class="mt-1.5 flex items-center gap-2">
+            <input
+              id="forecast-cfu-input"
+              type="number"
+              min="0.5"
+              max="60"
+              step="0.5"
+              value="9"
+              class="tabular-nums w-24 rounded-2xl app-elevated px-3.5 py-2 text-sm font-bold text-primary-token focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+            />
+            <div class="flex flex-1 gap-1.5">
+              <button type="button" data-forecast-cfu="3" class="forecast-cfu-chip tactile flex-1 rounded-xl app-elevated py-2 text-xs font-semibold tabular-nums">3</button>
+              <button type="button" data-forecast-cfu="6" class="forecast-cfu-chip tactile flex-1 rounded-xl app-elevated py-2 text-xs font-semibold tabular-nums">6</button>
+              <button type="button" data-forecast-cfu="9" class="forecast-cfu-chip tactile flex-1 rounded-xl app-elevated py-2 text-xs font-semibold tabular-nums">9</button>
+              <button type="button" data-forecast-cfu="12" class="forecast-cfu-chip tactile flex-1 rounded-xl app-elevated py-2 text-xs font-semibold tabular-nums">12</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Outcomes Table -->
+        <div class="mt-4 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-subtle-token">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 z-10 app-elevated text-[11px] font-semibold uppercase tracking-wider text-muted-token">
+              <tr>
+                <th class="px-3.5 py-2.5">Grade</th>
+                <th class="px-3.5 py-2.5">New Media</th>
+                <th class="px-3.5 py-2.5 text-right">Variation</th>
+              </tr>
+            </thead>
+            <tbody id="forecast-table-body" class="divide-y border-subtle-token text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -675,17 +787,8 @@
             </div>
           </div>
 
-          <!-- Demo & Danger Zone -->
-          <div class="border-t border-subtle-token pt-4 flex flex-wrap items-center justify-between gap-2">
-            <button
-              id="btn-load-demo"
-              type="button"
-              class="tactile inline-flex items-center gap-1.5 rounded-xl app-elevated px-3 py-2 text-xs font-semibold text-secondary-token hover:text-primary-token"
-            >
-              <i data-lucide="sparkles" class="h-3.5 w-3.5 text-indigo-400"></i>
-              Load Demo Data
-            </button>
-
+          <!-- Danger Zone -->
+          <div class="border-t border-subtle-token pt-4 flex items-center justify-end">
             <button
               id="btn-clear-all"
               type="button"

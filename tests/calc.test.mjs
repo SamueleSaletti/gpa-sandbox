@@ -5,6 +5,7 @@ import {
   resolveNumericGrade,
   calculateDashboardStats,
   buildWeightedTrendSeries,
+  buildForecastTable,
   formatDelta,
 } from '../js/calc.js';
 import {
@@ -12,7 +13,6 @@ import {
   sanitizeState,
   parseImportedJson,
   exportExamsAsCsv,
-  getDemoExams,
 } from '../js/storage.js';
 
 test('resolveNumericGrade handles 18-30, custom 30L weights >= 30, and Idoneità', () => {
@@ -89,10 +89,35 @@ test('buildWeightedTrendSeries sorts chronologically and excludes Idoneità and 
   assert.equal(series[1].weightedAvg, 27);
 });
 
+test('buildForecastTable simulates every grade 18..30 and 30L with accurate deltas', () => {
+  const exams = [
+    { id: '1', name: 'Analisi I', grade: '24', cfu: 10, date: '2025-02-01', status: 'passed', excluded: false },
+    { id: '2', name: 'Fisica', grade: '28', cfu: 10, date: '2025-03-01', status: 'passed', excluded: false },
+  ];
+  // Current weighted avg = 26.00 over 20 CFU. Simulating a 10-CFU exam:
+  // With 29 -> (26*20 + 29*10)/30 = 810/30 = 27.00 -> delta +1.00
+  // With 30L (31) -> (26*20 + 31*10)/30 = 830/30 = 27.6667 -> delta +1.6667
+  const table = buildForecastTable(exams, 10, { lodeValue: 31 });
+  assert.equal(table.currentWeightedAvg, 26);
+  assert.equal(table.rows.length, 14); // 18..30 (13) + 30L (1)
+
+  const row29 = table.rows.find((r) => r.grade === '29');
+  assert.equal(row29.weightedAvg, 27);
+  assert.equal(row29.delta, 1);
+
+  const row30L = table.rows.find((r) => r.grade === '30L');
+  assert.equal(row30L.numericGrade, 31);
+  assert.ok(Math.abs(row30L.weightedAvg - 830 / 30) < 1e-9);
+  assert.ok(Math.abs(row30L.delta - (830 / 30 - 26)) < 1e-9);
+});
+
 test('storage validation, JSON import, and CSV export handle valid and malformed inputs', () => {
-  const demo = getDemoExams();
-  const state = sanitizeState({ settings: { lodeValue: 32.5, targetCfu: 120 }, exams: demo });
-  assert.equal(state.exams.length, 8);
+  const sampleExams = [
+    { id: '1', name: 'Analisi I', grade: '26', cfu: 12, date: '2025-02-01', status: 'passed', excluded: false },
+    { id: '2', name: 'Algoritmi', grade: '30L', cfu: 9, date: '2025-06-01', status: 'passed', excluded: false },
+  ];
+  const state = sanitizeState({ settings: { lodeValue: 32.5, targetCfu: 120 }, exams: sampleExams });
+  assert.equal(state.exams.length, 2);
   assert.equal(state.settings.lodeValue, 32.5);
   assert.equal(state.settings.targetCfu, 120);
 
@@ -101,7 +126,7 @@ test('storage validation, JSON import, and CSV export handle valid and malformed
 
   const imported = parseImportedJson(JSON.stringify(state));
   assert.equal(imported.ok, true);
-  assert.equal(imported.state.exams.length, 8);
+  assert.equal(imported.state.exams.length, 2);
 
   const badImport = parseImportedJson('{bad json');
   assert.equal(badImport.ok, false);
