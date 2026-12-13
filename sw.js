@@ -1,4 +1,4 @@
-const CACHE_NAME = 'libretto-pwa-v3';
+const CACHE_NAME = 'libretto-pwa-v4';
 
 const LOCAL_ASSETS = [
   './',
@@ -17,15 +17,15 @@ const LOCAL_ASSETS = [
 
 const CDN_ASSETS = [
   'https://cdn.tailwindcss.com',
-  'https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js',
+  'https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
 ];
 
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   'cdn.tailwindcss.com',
-  'unpkg.com',
   'cdn.jsdelivr.net',
+  'unpkg.com',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
 ]);
@@ -36,22 +36,13 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE_NAME);
       await cache.addAll(LOCAL_ASSETS);
 
-      // Precache CDN libraries individually so redirects or opaque responses never block install
+      // Precache CDN libraries individually; only store valid HTTP 200 responses
       await Promise.allSettled(
         CDN_ASSETS.map(async (url) => {
           try {
             const response = await fetch(url, { mode: 'cors', redirect: 'follow' });
-            if (response && (response.ok || response.type === 'opaque')) {
+            if (response && response.ok) {
               await cache.put(url, response);
-              return;
-            }
-          } catch {
-            // Retry no-cors opaque fetch if CORS headers are absent
-          }
-          try {
-            const opaqueResponse = await fetch(url, { mode: 'no-cors', redirect: 'follow' });
-            if (opaqueResponse) {
-              await cache.put(url, opaqueResponse);
             }
           } catch {
             // Offline during install: runtime cache will still populate when online

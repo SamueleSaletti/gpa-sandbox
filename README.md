@@ -28,7 +28,7 @@ Every file uses pure HTML5, CSS, and modular ES6+ JavaScript (`<script type="mod
 | `js/calc.js` | Pure, DOM-free mathematical engine: grade mapping (`30L`, `Idoneo`), baseline vs. simulated averages, Base di Laurea, CFU totals, What-If deltas, and chronological trend series. |
 | `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, and RFC-4180 CSV export. |
 | `manifest.json` | Web App Manifest (`display: "standalone"`, `start_url: "./"`, `#0A0A0C` theme/background colors, SVG & PNG app icons). |
-| `sw.js` | Service Worker (`libretto-pwa-v2`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
+| `sw.js` | Service Worker (`libretto-pwa-v4`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
 | `icons/` | Custom vector (`icon.svg`) and raster PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`). |
 | `tests/calc.test.mjs` | Zero-dependency unit tests using Node's built-in `node:test` runner verifying formulas, What-If deltas, and storage validation. |
 

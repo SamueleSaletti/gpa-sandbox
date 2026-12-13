@@ -677,6 +677,7 @@ function renderExamList() {
   }
 
   el.examList.appendChild(fragment);
+  refreshIcons();
 }
 
 // ---------------------------------------------------------------------------
@@ -1210,6 +1211,18 @@ function bindEvents() {
   });
 
   // Ensure deferred CDN scripts (Lucide & Chart.js) render once loaded
+  const lucideScript = document.getElementById('lucide-cdn-script');
+  if (lucideScript) {
+    lucideScript.addEventListener('load', refreshIcons);
+  }
+  const chartScript = document.getElementById('chartjs-cdn-script');
+  if (chartScript) {
+    chartScript.addEventListener('load', () => {
+      const stats = calculateDashboardStats(state.exams, state.settings);
+      renderTrendChart(stats);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', refreshIcons);
   window.addEventListener('load', () => {
     renderApp();
   });
