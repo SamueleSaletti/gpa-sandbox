@@ -236,3 +236,180 @@ export function exportExamsAsCsv(exams, lodeValue = 30) {
 
   return [header.join(','), ...rows].join('\r\n');
 }
+
+function parseCsvLine(line) {
+  const fields = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      fields.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+
+  fields.push(current.trim());
+  return fields;
+}
+
+function parseItalianDateToIso(rawDate) {
+  const trimmed = String(rawDate ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+  if (!match) return null;
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const check = new Date(year, month - 1, day);
+  if (
+    check.getFullYear() !== year ||
+    check.getMonth() !== month - 1 ||
+    check.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Parses a MyLibretto-formatted CSV export:
+ *   Esame,Voto,CFU,Data
+ *   "Fondamenti di Informatica",24,9.0,"14/01/2025"
+ *   "Lingua inglese ",ID,3.0,"15/09/2024"
+ *   "Ricerca Operativa",30L,6.0,"16/01/2026"
+ *
+ * @param {string} csvText
+ * @returns {{ ok: true, exams: Array<object>, skippedCount: number } | { ok: false, error: string }}
+ */
+export function parseMyLibrettoCsv(csvText) {
+  const cleaned = String(csvText ?? '').replace(/^\uFEFF/, '');
+  const lines = cleaned.split(/\r?\n/);
+
+  const exams = [];
+  let skippedCount = 0;
+  let checkedHeader = false;
+
+  for (const rawLine of lines) {
+    if (!rawLine.trim()) continue;
+    const fields = parseCsvLine(rawLine);
+
+    if (!checkedHeader) {
+      checkedHeader = true;
+      const col0 = (fields[0] || '').toLowerCase();
+      const col1 = (fields[1] || '').toLowerCase();
+      if (col0 === 'esame' && col1 === 'voto') {
+        continue;
+      }
+    }
+
+    if (fields.length < 4) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const name = fields[0].trim();
+    const rawGrade = fields[1].trim().toUpperCase();
+    const rawCfu = fields[2].trim().replace(',', '.');
+    const rawDate = fields[3].trim();
+
+    let mappedGrade = null;
+    if (rawGrade === '30L') {
+      mappedGrade = '30L';
+    } else if (rawGrade === 'ID' || rawGrade === 'IDONEO' || rawGrade === 'IDONEITA') {
+      mappedGrade = 'IDONEO';
+    } else if (/^\d+$/.test(rawGrade)) {
+      const n = Number(rawGrade);
+      if (Number.isInteger(n) && n >= 18 && n <= 30) {
+        mappedGrade = String(n);
+      }
+    }
+
+    const isoDate = parseItalianDateToIso(rawDate);
+    const parsedCfu = Number(rawCfu);
+
+    const exam =
+      mappedGrade && isoDate && Number.isFinite(parsedCfu)
+        ? sanitizeExam({
+            id: generateExamId(),
+            name,
+            grade: mappedGrade,
+            cfu: parsedCfu,
+            date: isoDate,
+            status: 'passed',
+            excluded: false,
+          })
+        : null;
+
+    if (exam) {
+      exams.push(exam);
+    } else {
+      skippedCount += 1;
+    }
+  }
+
+  if (exams.length === 0) {
+    return {
+      ok: false,
+      error: 'No valid MyLibretto exam rows found. Expected columns: Esame,Voto,CFU,Data.',
+    };
+  }
+
+  return { ok: true, exams, skippedCount };
+}
+
+/**
+ * Merges imported exams into existing exams, skipping any whose trimmed
+ * exam name (case-insensitive) already exists.
+ *
+ * @param {Array<object>} existingExams
+ * @param {Array<object>} importedExams
+ * @returns {{ merged: Array<object>, addedCount: number, duplicateCount: number }}
+ */
+export function mergeImportedExams(existingExams = [], importedExams = []) {
+  const seenNames = new Set(
+    existingExams.map((e) => String(e.name ?? '').trim().toLowerCase())
+  );
+
+  const added = [];
+  let duplicateCount = 0;
+
+  for (const exam of importedExams) {
+    const key = String(exam.name ?? '').trim().toLowerCase();
+    if (!key || seenNames.has(key)) {
+      duplicateCount += 1;
+      continue;
+    }
+    seenNames.add(key);
+    added.push(exam);
+  }
+
+  return {
+    merged: [...existingExams, ...added],
+    addedCount: added.length,
+    duplicateCount,
+  };
+}

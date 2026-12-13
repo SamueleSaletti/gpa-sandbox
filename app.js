@@ -13,6 +13,8 @@ import {
   exportStateAsJson,
   parseImportedJson,
   exportExamsAsCsv,
+  parseMyLibrettoCsv,
+  mergeImportedExams,
 } from './js/storage.js';
 
 const GRADE_OPTIONS = [
@@ -37,6 +39,7 @@ let formGrade = '28';
 let forecastCfu = 9;
 let deleteArmed = false;
 let clearAllArmed = false;
+let pendingCsvExams = null;
 
 // ---------------------------------------------------------------------------
 // DOM References
@@ -118,9 +121,15 @@ const el = {
   targetPresets: document.querySelectorAll('.target-preset'),
   btnExportJson: document.getElementById('btn-export-json'),
   inputImportJson: document.getElementById('input-import-json'),
+  inputImportCsv: document.getElementById('input-import-csv'),
   btnExportCsv: document.getElementById('btn-export-csv'),
   btnClearAll: document.getElementById('btn-clear-all'),
   btnClearAllLabel: document.getElementById('btn-clear-all-label'),
+
+  csvImportModalBackdrop: document.getElementById('csv-import-modal-backdrop'),
+  csvImportSummary: document.getElementById('csv-import-summary'),
+  btnCsvMerge: document.getElementById('btn-csv-merge'),
+  btnCsvReplace: document.getElementById('btn-csv-replace'),
 
   toastPill: document.getElementById('toast-pill'),
 };
@@ -1019,6 +1028,49 @@ function handleJsonImport(ev) {
   reader.readAsText(file);
 }
 
+function closeCsvImportModal() {
+  pendingCsvExams = null;
+  el.csvImportModalBackdrop.classList.remove('is-open');
+}
+
+function openCsvImportModal(exams, skippedCount) {
+  pendingCsvExams = exams;
+  const skippedNote = skippedCount > 0 ? ` (${skippedCount} skipped)` : '';
+  el.csvImportSummary.textContent = `Found ${exams.length} valid ${
+    exams.length === 1 ? 'exam' : 'exams'
+  } in CSV${skippedNote}. You currently have ${state.exams.length} saved ${
+    state.exams.length === 1 ? 'exam' : 'exams'
+  }. Merge or replace?`;
+  el.csvImportModalBackdrop.classList.add('is-open');
+  refreshIcons();
+}
+
+function handleCsvImport(ev) {
+  const file = ev.target.files?.[0];
+  ev.target.value = '';
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const parsed = parseMyLibrettoCsv(String(reader.result || ''));
+    if (!parsed.ok) {
+      showToast(parsed.error);
+      return;
+    }
+
+    if (state.exams.length === 0) {
+      state.exams = parsed.exams;
+      closeSettingsModal();
+      persistAndRender();
+      showToast(`Imported ${parsed.exams.length} exams from CSV.`);
+      return;
+    }
+
+    openCsvImportModal(parsed.exams, parsed.skippedCount);
+  };
+  reader.readAsText(file);
+}
+
 // ---------------------------------------------------------------------------
 // Event Wiring
 // ---------------------------------------------------------------------------
@@ -1156,6 +1208,34 @@ function bindEvents() {
   });
 
   el.inputImportJson.addEventListener('change', handleJsonImport);
+  el.inputImportCsv.addEventListener('change', handleCsvImport);
+
+  el.btnCsvMerge.addEventListener('click', () => {
+    if (!pendingCsvExams) return;
+    const { merged, addedCount, duplicateCount } = mergeImportedExams(
+      state.exams,
+      pendingCsvExams
+    );
+    state.exams = merged;
+    closeCsvImportModal();
+    closeSettingsModal();
+    persistAndRender();
+    showToast(
+      duplicateCount > 0
+        ? `Merged ${addedCount} new exams (${duplicateCount} duplicates skipped).`
+        : `Merged ${addedCount} exams from CSV.`
+    );
+  });
+
+  el.btnCsvReplace.addEventListener('click', () => {
+    if (!pendingCsvExams) return;
+    const count = pendingCsvExams.length;
+    state.exams = pendingCsvExams;
+    closeCsvImportModal();
+    closeSettingsModal();
+    persistAndRender();
+    showToast(`Replaced with ${count} exams from CSV.`);
+  });
 
   el.btnExportCsv.addEventListener('click', () => {
     const stamp = new Date().toISOString().slice(0, 10);
@@ -1191,6 +1271,9 @@ function bindEvents() {
   document.querySelectorAll('[data-close-modal="settings"]').forEach((btn) => {
     btn.addEventListener('click', closeSettingsModal);
   });
+  document.querySelectorAll('[data-close-modal="csv-import"]').forEach((btn) => {
+    btn.addEventListener('click', closeCsvImportModal);
+  });
 
   el.examModalBackdrop.addEventListener('click', (ev) => {
     if (ev.target === el.examModalBackdrop) closeExamModal();
@@ -1201,12 +1284,16 @@ function bindEvents() {
   el.settingsModalBackdrop.addEventListener('click', (ev) => {
     if (ev.target === el.settingsModalBackdrop) closeSettingsModal();
   });
+  el.csvImportModalBackdrop.addEventListener('click', (ev) => {
+    if (ev.target === el.csvImportModalBackdrop) closeCsvImportModal();
+  });
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
       closeExamModal();
       closeForecastModal();
       closeSettingsModal();
+      closeCsvImportModal();
     }
   });
 

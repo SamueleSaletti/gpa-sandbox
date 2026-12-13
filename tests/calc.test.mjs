@@ -13,6 +13,8 @@ import {
   sanitizeState,
   parseImportedJson,
   exportExamsAsCsv,
+  parseMyLibrettoCsv,
+  mergeImportedExams,
 } from '../js/storage.js';
 
 test('resolveNumericGrade handles 18-30, custom 30L weights >= 30, and Idoneità', () => {
@@ -139,4 +141,46 @@ test('storage validation, JSON import, and CSV export handle valid and malformed
   );
   assert.match(csv, /^Exam Name,Grade,Numeric Value,CFU,Date,Status,Excluded/);
   assert.match(csv, /"Analisi, Parte I",30L,31,12,2025-02-01,passed,false/);
+});
+
+test('parseMyLibrettoCsv parses MyLibretto CSV rows, trims fields, maps 30L/ID, converts DD/MM/YYYY, and merges safely', () => {
+  const rawCsv = `\uFEFFEsame,Voto,CFU,Data
+"Fondamenti di Informatica",24,9.0,"14/01/2025"
+"Lingua inglese ",id,3.0,"15/09/2024"
+"Ricerca Operativa",30l,6.0,"16/01/2026"
+"Analisi I, Modulo A",28,12.0,"05/02/2025"
+"Broken Row",17,6.0,"01/01/2025"
+`;
+
+  const parsed = parseMyLibrettoCsv(rawCsv);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.skippedCount, 1);
+  assert.equal(parsed.exams.length, 4);
+
+  const [ex1, ex2, ex3, ex4] = parsed.exams;
+  assert.deepEqual(
+    { name: ex1.name, grade: ex1.grade, cfu: ex1.cfu, date: ex1.date, status: ex1.status, excluded: ex1.excluded },
+    { name: 'Fondamenti di Informatica', grade: '24', cfu: 9, date: '2025-01-14', status: 'passed', excluded: false }
+  );
+  assert.deepEqual(
+    { name: ex2.name, grade: ex2.grade, cfu: ex2.cfu, date: ex2.date },
+    { name: 'Lingua inglese', grade: 'IDONEO', cfu: 3, date: '2024-09-15' }
+  );
+  assert.deepEqual(
+    { name: ex3.name, grade: ex3.grade, cfu: ex3.cfu, date: ex3.date },
+    { name: 'Ricerca Operativa', grade: '30L', cfu: 6, date: '2026-01-16' }
+  );
+  assert.equal(ex4.name, 'Analisi I, Modulo A');
+
+  // Verify Merge skips case-insensitive duplicates by exam name
+  const existing = [
+    { id: 'old_1', name: 'fondamenti di informatica', grade: '25', cfu: 9, date: '2025-01-14', status: 'passed', excluded: false },
+  ];
+  const { merged, addedCount, duplicateCount } = mergeImportedExams(existing, parsed.exams);
+  assert.equal(addedCount, 3);
+  assert.equal(duplicateCount, 1);
+  assert.equal(merged.length, 4);
+
+  const emptyErr = parseMyLibrettoCsv('Esame,Voto,CFU,Data\n');
+  assert.equal(emptyErr.ok, false);
 });

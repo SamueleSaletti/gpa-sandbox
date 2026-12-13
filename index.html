@@ -765,7 +765,7 @@
               All data lives strictly in your browser&rsquo;s <code class="font-mono">localStorage</code>. Export backups before clearing site data.
             </p>
 
-            <div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div class="mt-3 grid grid-cols-2 gap-2.5">
               <button
                 id="btn-export-json"
                 type="button"
@@ -784,10 +784,19 @@
                 <input id="input-import-json" type="file" accept=".json,application/json" class="sr-only" />
               </label>
 
+              <label
+                for="input-import-csv"
+                class="tactile flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl app-elevated px-3 py-2.5 text-xs font-semibold text-primary-token hover:opacity-90"
+              >
+                <i data-lucide="file-spreadsheet" class="h-4 w-4 text-amber-400"></i>
+                Importa CSV
+                <input id="input-import-csv" type="file" accept=".csv,text/csv" class="sr-only" />
+              </label>
+
               <button
                 id="btn-export-csv"
                 type="button"
-                class="tactile col-span-2 flex items-center justify-center gap-1.5 rounded-2xl app-elevated px-3 py-2.5 text-xs font-semibold text-primary-token hover:opacity-90 sm:col-span-1"
+                class="tactile flex items-center justify-center gap-1.5 rounded-2xl app-elevated px-3 py-2.5 text-xs font-semibold text-primary-token hover:opacity-90"
               >
                 <i data-lucide="table" class="h-4 w-4 text-indigo-400"></i>
                 Export CSV
@@ -806,6 +815,65 @@
               <span id="btn-clear-all-label">Clear All Exams</span>
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         Confirmation Dialog: CSV Import (Merge vs Replace)
+         ===================================================================== -->
+    <div
+      id="csv-import-modal-backdrop"
+      class="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="csv-import-modal-title"
+    >
+      <div class="sheet-panel w-full max-w-md rounded-t-3xl p-5 sm:rounded-3xl sm:p-6">
+        <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden"></div>
+
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="csv-import-modal-title" class="text-lg font-bold tracking-tight text-primary-token">
+            Importa CSV (MyLibretto)
+          </h2>
+          <button
+            type="button"
+            data-close-modal="csv-import"
+            aria-label="Cancel CSV import"
+            class="tactile flex h-9 w-9 items-center justify-center rounded-xl app-elevated text-secondary-token hover:text-primary-token"
+          >
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+
+        <p id="csv-import-summary" class="mt-2 text-xs leading-relaxed text-secondary-token"></p>
+
+        <div class="mt-5 flex flex-col gap-2">
+          <button
+            id="btn-csv-merge"
+            type="button"
+            class="tactile flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+          >
+            <i data-lucide="git-merge" class="h-4 w-4"></i>
+            Merge (Skip Same-Name Exams)
+          </button>
+
+          <button
+            id="btn-csv-replace"
+            type="button"
+            class="tactile flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/15 px-4 py-3 text-xs font-bold text-rose-400 hover:bg-rose-500/25"
+          >
+            <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+            Replace Existing Exams
+          </button>
+
+          <button
+            type="button"
+            data-close-modal="csv-import"
+            class="tactile flex w-full items-center justify-center rounded-2xl app-elevated px-4 py-2.5 text-xs font-semibold text-secondary-token hover:text-primary-token"
+          >
+            Cancel
+          </button>
         </div>
       </div>
     </div>

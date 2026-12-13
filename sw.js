@@ -1,4 +1,4 @@
-const CACHE_NAME = 'libretto-pwa-v4';
+const CACHE_NAME = 'libretto-pwa-v5';
 
 const LOCAL_ASSETS = [
   './',

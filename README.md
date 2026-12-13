@@ -12,7 +12,7 @@ A modern, mobile-first **Progressive Web App (PWA)** built for the Italian unive
 - **"What-If" Exam Obscuring**: Tap the **Eye** button on any exam card to temporarily exclude it from calculations (dimmed card, strikethrough, `Excluded` badge) and compare simulated metrics against your official baseline with live **Delta Badges**.
 - **Privacy Mode (`•••`)**: One-tap toggle in the top bar that masks all grades, averages, deltas, forecast values, and chart tooltips/axes so you can show your app in public.
 - **OLED Dark & Light Themes**: Defaults to a high-contrast OLED dark palette (`#0A0A0C` / `#141417`) with `tabular-nums` alignment and instant Light Mode switching.
-- **Data Portability**: Export/Import validated `.json` backups and `.csv` spreadsheets anytime.
+- **Data Portability**: Export/Import validated `.json` backups, export `.csv` spreadsheets, and one-tap **Importa CSV** for MyLibretto exports.
 
 ---
 
@@ -26,9 +26,9 @@ Every file uses pure HTML5, CSS, and modular ES6+ JavaScript (`<script type="mod
 | `styles.css` | CSS custom properties for OLED Dark (`#0A0A0C`) and Light (`#F4F5F7`) themes, `font-variant-numeric: tabular-nums`, glassmorphism (`backdrop-blur`), bottom-sheet transitions, and micro-interactions. |
 | `app.js` | Main ES6+ application controller: manages UI state, renders KPIs, exam cards, Chart.js trend graph, CRUD drawer, What-If toggles, Privacy Mode, Theme switching, and Service Worker registration. |
 | `js/calc.js` | Pure, DOM-free mathematical engine: grade mapping (`30L`, `Idoneo`), baseline vs. simulated averages, Base di Laurea, CFU totals, What-If deltas, and chronological trend series. |
-| `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, and RFC-4180 CSV export. |
+| `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, MyLibretto CSV import/merge, and RFC-4180 CSV export. |
 | `manifest.json` | Web App Manifest (`display: "standalone"`, `start_url: "./"`, `#0A0A0C` theme/background colors, SVG & PNG app icons). |
-| `sw.js` | Service Worker (`libretto-pwa-v4`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
+| `sw.js` | Service Worker (`libretto-pwa-v5`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
 | `icons/` | Custom vector (`icon.svg`) and raster PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`). |
 | `tests/calc.test.mjs` | Zero-dependency unit tests using Node's built-in `node:test` runner verifying formulas, What-If deltas, and storage validation. |
 
@@ -152,6 +152,25 @@ $$
 
 - Positive deltas ($\Delta \ge +0.005$) appear in **emerald green** (`+0.24`).
 - Negative deltas ($\Delta \le -0.005$) appear in **rose red** (`-0.18`).
+
+---
+
+## Supported CSV Import Format (MyLibretto)
+
+Use **Settings & Data → Importa CSV** to upload `.csv` exports from MyLibretto with one tap (including iOS Safari's Files picker). Expected header and row format:
+
+```csv
+Esame,Voto,CFU,Data
+"Fondamenti di Informatica",24,9.0,"14/01/2025"
+"Lingua inglese ",ID,3.0,"15/09/2024"
+"Ricerca Operativa",30L,6.0,"16/01/2026"
+```
+
+- **Whitespace & Quotes**: Surrounding quotes are stripped and all fields are trimmed.
+- **Grades (`Voto`)**: `18`–`30` → integer grade, `30L` (case-insensitive) → `30L`, `ID` (case-insensitive) → `Idoneità` (counted in Acquired CFU, excluded from averages).
+- **Credits (`CFU`)**: Float strings (`9.0`, `12.0`) are parsed as numbers.
+- **Dates (`Data`)**: Italian `DD/MM/YYYY` dates are converted to ISO `YYYY-MM-DD` for sorting and input fields.
+- **Merge vs. Replace**: If exams already exist, you can choose to **Merge** (skipping exams with matching names) or **Replace** your current list.
 
 ---
 
