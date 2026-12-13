@@ -1,2 +1,191 @@
-# gpa-sandbox
-PWA to track gpa
+# Libretto Universitario — Offline-First Italian University PWA
+
+A modern, mobile-first **Progressive Web App (PWA)** built for the Italian university system (*Media Ponderata*, *Media Aritmetica*, *Base di Laurea*, *CFU*, *30L*, and *Idoneità*). It runs **100% offline** with **zero build tools**, **zero backend servers**, and **local-only `localStorage` persistence**.
+
+---
+
+## Key Features
+
+- **Executive Dashboard**: Real-time **Media Ponderata** (Weighted Average), **Media Aritmetica** (Arithmetic Average), **Base di Laurea** (`/ 110`), and an animated **CFU Progress Bar** against your configurable target (`180` BSc / `120` MSc / `300` / custom).
+- **Historical Trend Chart**: Smooth interactive Chart.js spline plotting your cumulative weighted average exam by exam.
+- **Exam Management (CRUD)**: Tactile slide-up drawer to add, edit, or delete exams with quick-tap grade pills (`18`–`30`, `30L`, `Idoneo`), CFU chips, dates, and `Passed` vs. `Planned / Forecast` status.
+- **"What-If" Exam Obscuring**: Tap the **Eye** button on any exam card to temporarily exclude it from calculations (dimmed card, strikethrough, `Excluded` badge) and compare simulated metrics against your official baseline with live **Delta Badges** (`+0.24` / `-0.18`).
+- **Privacy Mode (`•••`)**: One-tap toggle in the top bar and bottom bar that masks all grades, averages, deltas, and chart tooltips/axes so you can show your exam ledger in public.
+- **OLED Dark & Light Themes**: Defaults to a high-contrast OLED dark palette (`#0A0A0C` / `#141417`) with `tabular-nums` alignment and instant Light Mode switching.
+- **Data Portability**: Export/Import validated `.json` backups and `.csv` spreadsheets anytime.
+
+---
+
+## Project Architecture
+
+Every file uses pure HTML5, CSS, and modular ES6+ JavaScript (`<script type="module">`) with relative paths (`./`) so the app runs cleanly from any static host or GitHub Pages subpath:
+
+| File | Role |
+| :--- | :--- |
+| `index.html` | Semantic HTML5 shell, Google Fonts (`Plus Jakarta Sans`), Tailwind CSS CDN configuration, Chart.js & Lucide CDN scripts, dashboard layout, exam ledger, and slide-up drawers. |
+| `styles.css` | CSS custom properties for OLED Dark (`#0A0A0C`) and Light (`#F4F5F7`) themes, `font-variant-numeric: tabular-nums`, glassmorphism (`backdrop-blur`), bottom-sheet transitions, and micro-interactions. |
+| `app.js` | Main ES6+ application controller: manages UI state, renders KPIs, exam cards, Chart.js trend graph, CRUD drawer, What-If toggles, Privacy Mode, Theme switching, and Service Worker registration. |
+| `js/calc.js` | Pure, DOM-free mathematical engine: grade mapping (`30L`, `Idoneo`), baseline vs. simulated averages, Base di Laurea, CFU totals, What-If deltas, and chronological trend series. |
+| `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, RFC-4180 CSV export, and sample Engineering dataset. |
+| `manifest.json` | Web App Manifest (`display: "standalone"`, `start_url: "./"`, `#0A0A0C` theme/background colors, SVG & PNG app icons). |
+| `sw.js` | Service Worker (`libretto-pwa-v1`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
+| `icons/` | Custom vector (`icon.svg`) and raster PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`). |
+| `tests/calc.test.mjs` | Zero-dependency unit tests using Node's built-in `node:test` runner verifying formulas, What-If deltas, and storage validation. |
+
+---
+
+## `localStorage` Data Schema
+
+All user data is stored exclusively in the device browser under the key **`libretto_universitario_v1`**.
+
+```json
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13T17:48:33.000Z",
+  "settings": {
+    "theme": "dark",
+    "privacyMode": false,
+    "lodeValue": 30.5,
+    "targetCfu": 180
+  },
+  "exams": [
+    {
+      "id": "ex_a1b2c3d4",
+      "name": "Analisi Matematica I",
+      "grade": "28",
+      "cfu": 12,
+      "date": "2025-02-14",
+      "status": "passed",
+      "excluded": false
+    },
+    {
+      "id": "ex_e5f6g7h8",
+      "name": "Algoritmi e Strutture Dati",
+      "grade": "30L",
+      "cfu": 9,
+      "date": "2025-07-03",
+      "status": "passed",
+      "excluded": false
+    },
+    {
+      "id": "ex_i9j0k1l2",
+      "name": "Lingua Inglese B2",
+      "grade": "IDONEO",
+      "cfu": 3,
+      "date": "2025-09-10",
+      "status": "passed",
+      "excluded": false
+    },
+    {
+      "id": "ex_m3n4o5p6",
+      "name": "Ingegneria del Software",
+      "grade": "30",
+      "cfu": 9,
+      "date": "2027-01-20",
+      "status": "planned",
+      "excluded": false
+    }
+  ]
+}
+```
+
+### Schema Field Reference
+
+- **`settings.theme`**: `"dark"` (default OLED) or `"light"`.
+- **`settings.privacyMode`**: `boolean` — masks grades, averages, deltas, and chart ticks/tooltips with `•••`.
+- **`settings.lodeValue`**: `number` (`>= 30`, default `30`) — user-configurable numeric value assigned to `30L` grades.
+- **`settings.targetCfu`**: `number` (`30`–`600`, default `180`) — total CFU required for graduation.
+- **`exams[].grade`**: `"18"` through `"30"`, `"30L"`, or `"IDONEO"`.
+- **`exams[].status`**: `"passed"` (official completed exam) or `"planned"` (forecast exam).
+- **`exams[].excluded`**: `boolean` — when `true`, the exam is temporarily obscured in What-If mode.
+
+---
+
+## Mathematical Formulas
+
+All formulas are implemented in [`js/calc.js`](./js/calc.js).
+
+### 1. Grade Resolution & `30L` Weight
+Each exam grade $g_i$ maps to a numeric score $v_i$:
+
+$$
+v_i = \begin{cases}
+\text{null} & \text{if } g_i = \text{IDONEO} \\
+w_{\text{lode}} \ge 30 & \text{if } g_i = \text{30L} \\
+\text{int}(g_i) \in [18, 30] & \text{otherwise}
+\end{cases}
+$$
+
+- **Idoneità (`IDONEO`)**: Excluded from the graded exam set $G$ (so it never alters averages), while its credits $\text{cfu}_i$ **are** counted toward Acquired CFU.
+
+### 2. Weighted Average (*Media Ponderata*)
+Computed over all graded exams $i \in G$:
+
+$$
+\text{Media Ponderata} = \frac{\sum_{i \in G} (v_i \cdot \text{cfu}_i)}{\sum_{i \in G} \text{cfu}_i}
+$$
+
+### 3. Arithmetic Average (*Media Aritmetica*)
+Computed as the unweighted mean across the $N = |G|$ graded exams:
+
+$$
+\text{Media Aritmetica} = \frac{1}{N} \sum_{i \in G} v_i
+$$
+
+### 4. Graduation Base Score (*Base di Laurea*)
+Converts the 30-point weighted average into the standard Italian 110-point graduation base:
+
+$$
+\text{Base di Laurea} = \frac{\text{Media Ponderata} \times 110}{30}
+$$
+
+### 5. "What-If" Simulation & Delta Calculation
+The calculation engine evaluates two sets simultaneously:
+- **Official Baseline ($\text{Base}$)**: All exams with `status === "passed"` (regardless of `excluded`), ignoring `planned` exams.
+- **Simulated ($\text{Sim}$)**: All exams with `excluded === false` (including both `passed` and `planned` exams).
+
+Whenever at least one exam is obscured (`excluded === true`) or at least one `planned` exam is active, the dashboard displays the simulated value alongside the live delta:
+
+$$
+\Delta = \text{Metric}_{\text{Sim}} - \text{Metric}_{\text{Base}}
+$$
+
+- Positive deltas ($\Delta \ge +0.005$) appear in **emerald green** (`+0.24`).
+- Negative deltas ($\Delta \le -0.005$) appear in **rose red** (`-0.18`).
+
+---
+
+## Customizing Calculation Rules
+
+Because the math is isolated in [`js/calc.js`](./js/calc.js), you can adapt university-specific rules without touching UI code:
+
+1. **Custom `30L` rules**: Any value $\ge 30$ (such as `30.25`, `32`, or `33`) can be entered directly in **Settings & Data**; `sanitizeLodeValue()` in `js/calc.js` enforces the `>= 30` constraint.
+2. **Dropping the lowest $k$ credits/exams** (some Italian degrees allow dropping the worst $N$ CFU): Filter `gradedExams` inside `computeMetricsSet()` before summing.
+3. **Final Thesis / Bonus Points**: Add thesis bonus points inside `calculateDashboardStats()` on top of `graduationBase` (e.g., `Math.min(110, graduationBase + thesisBonus)`).
+4. **Updating Cached Files**: Whenever you modify any local file in production, bump `CACHE_NAME` in `sw.js` (e.g., `libretto-pwa-v1` → `libretto-pwa-v2`) so installed PWAs cleanly invalidate stale assets.
+
+---
+
+## Local Development, Testing & GitHub Pages Deployment
+
+### Run Locally
+Because ES modules and Service Workers require HTTP(S) rather than `file://`, start any static file server from the repository root:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080` in your browser.
+
+### Run Automated Unit Tests
+Requires Node.js 18+:
+
+```bash
+node --test tests/calc.test.mjs
+```
+
+### Deploy on GitHub Pages
+1. Push this repository to GitHub (`main` branch).
+2. Open **Settings → Pages** in your GitHub repository.
+3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, and click **Save**.
+4. Your PWA will be live over HTTPS at `https://<your-username>.github.io/<repo-name>/` — ready to install via **Add to Home Screen** on iOS Safari or Android/Desktop Chrome.

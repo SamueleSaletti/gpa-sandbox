@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  resolveNumericGrade,
+  calculateDashboardStats,
+  buildWeightedTrendSeries,
+  formatDelta,
+} from '../js/calc.js';
+import {
+  sanitizeExam,
+  sanitizeState,
+  parseImportedJson,
+  exportExamsAsCsv,
+  getDemoExams,
+} from '../js/storage.js';
+
+test('resolveNumericGrade handles 18-30, custom 30L weights >= 30, and Idoneità', () => {
+  assert.equal(resolveNumericGrade('18', 30), 18);
+  assert.equal(resolveNumericGrade('30', 31), 30);
+  assert.equal(resolveNumericGrade('30L', 30), 30);
+  assert.equal(resolveNumericGrade('30L', 30.5), 30.5);
+  assert.equal(resolveNumericGrade('30L', 31), 31);
+  assert.equal(resolveNumericGrade('30L', 32.5), 32.5);
+  assert.equal(resolveNumericGrade('30L', 33), 33);
+  assert.equal(resolveNumericGrade('30L', 29.5), 30);
+  assert.equal(resolveNumericGrade('30L', 'invalid'), 30);
+  assert.equal(resolveNumericGrade('IDONEO', 31), null);
+  assert.equal(resolveNumericGrade('17', 30), null);
+});
+
+test('calculateDashboardStats computes averages, base di laurea, and Idoneità CFU', () => {
+  const exams = [
+    { id: '1', name: 'Analisi I', grade: '24', cfu: 12, date: '2025-02-01', status: 'passed', excluded: false },
+    { id: '2', name: 'Informatica', grade: '30L', cfu: 6, date: '2025-03-01', status: 'passed', excluded: false },
+    { id: '3', name: 'Inglese B2', grade: 'IDONEO', cfu: 3, date: '2025-04-01', status: 'passed', excluded: false },
+  ];
+
+  // With 30L = 31: weighted = (24*12 + 31*6) / 18 = (288 + 186) / 18 = 474/18 = 26.3333...
+  // arithmetic = (24 + 31) / 2 = 27.5
+  // totalCfu = 12 + 6 + 3 = 21
+  const stats = calculateDashboardStats(exams, { lodeValue: 31, targetCfu: 180 });
+
+  assert.equal(stats.isWhatIfActive, false);
+  assert.equal(stats.baseline.totalCfu, 21);
+  assert.equal(stats.baseline.gradedCfu, 18);
+  assert.ok(Math.abs(stats.baseline.weightedAvg - 474 / 18) < 1e-9);
+  assert.equal(stats.baseline.arithmeticAvg, 27.5);
+  assert.ok(Math.abs(stats.baseline.graduationBase - ((474 / 18) * 110) / 30) < 1e-9);
+  assert.equal(stats.deltas.weightedAvg, null);
+});
+
+test('What-If obscuring and planned exams compute accurate deltas against baseline', () => {
+  const exams = [
+    { id: '1', name: 'Analisi I', grade: '20', cfu: 10, date: '2025-02-01', status: 'passed', excluded: true },
+    { id: '2', name: 'Algoritmi', grade: '30', cfu: 10, date: '2025-03-01', status: 'passed', excluded: false },
+    { id: '3', name: 'Reti', grade: '30', cfu: 10, date: '2026-06-01', status: 'planned', excluded: false },
+  ];
+
+  // Baseline: passed exams only (20*10 + 30*10)/20 = 25.00, CFU = 20
+  // Simulated: !excluded -> Algoritmi(30, 10) + Reti(30, 10) = 30.00, CFU = 20
+  const stats = calculateDashboardStats(exams, { lodeValue: 30, targetCfu: 180 });
+
+  assert.equal(stats.isWhatIfActive, true);
+  assert.equal(stats.excludedCount, 1);
+  assert.equal(stats.activePlannedCount, 1);
+  assert.equal(stats.baseline.weightedAvg, 25);
+  assert.equal(stats.simulated.weightedAvg, 30);
+  assert.equal(stats.deltas.weightedAvg, 5);
+  assert.equal(formatDelta(stats.deltas.weightedAvg).text, '+5.00');
+  assert.equal(formatDelta(stats.deltas.weightedAvg).tone, 'positive');
+  assert.equal(formatDelta(-0.184).text, '-0.18');
+  assert.equal(formatDelta(-0.184).tone, 'negative');
+});
+
+test('buildWeightedTrendSeries sorts chronologically and excludes Idoneità and obscured exams', () => {
+  const exams = [
+    { id: 'b', name: 'Second', grade: '30', cfu: 6, date: '2025-07-10', status: 'passed', excluded: false },
+    { id: 'a', name: 'First', grade: '24', cfu: 6, date: '2025-02-10', status: 'passed', excluded: false },
+    { id: 'c', name: 'Idoneita', grade: 'IDONEO', cfu: 3, date: '2025-05-01', status: 'passed', excluded: false },
+    { id: 'd', name: 'Obscured', grade: '18', cfu: 12, date: '2025-03-01', status: 'passed', excluded: true },
+  ];
+
+  const series = buildWeightedTrendSeries(exams, 30);
+  assert.equal(series.length, 2);
+  assert.equal(series[0].id, 'a');
+  assert.equal(series[0].weightedAvg, 24);
+  assert.equal(series[1].id, 'b');
+  assert.equal(series[1].weightedAvg, 27);
+});
+
+test('storage validation, JSON import, and CSV export handle valid and malformed inputs', () => {
+  const demo = getDemoExams();
+  const state = sanitizeState({ settings: { lodeValue: 32.5, targetCfu: 120 }, exams: demo });
+  assert.equal(state.exams.length, 8);
+  assert.equal(state.settings.lodeValue, 32.5);
+  assert.equal(state.settings.targetCfu, 120);
+
+  const rejectedLode = sanitizeState({ settings: { lodeValue: 29 }, exams: [] });
+  assert.equal(rejectedLode.settings.lodeValue, 30);
+
+  const imported = parseImportedJson(JSON.stringify(state));
+  assert.equal(imported.ok, true);
+  assert.equal(imported.state.exams.length, 8);
+
+  const badImport = parseImportedJson('{bad json');
+  assert.equal(badImport.ok, false);
+
+  assert.equal(sanitizeExam({ name: 'Test, "Special"', grade: '30L', cfu: 9 }).grade, '30L');
+
+  const csv = exportExamsAsCsv(
+    [{ name: 'Analisi, Parte I', grade: '30L', cfu: 12, date: '2025-02-01', status: 'passed', excluded: false }],
+    31
+  );
+  assert.match(csv, /^Exam Name,Grade,Numeric Value,CFU,Date,Status,Excluded/);
+  assert.match(csv, /"Analisi, Parte I",30L,31,12,2025-02-01,passed,false/);
+});
