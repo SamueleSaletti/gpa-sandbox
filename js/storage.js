@@ -1,5 +1,5 @@
 /**
- * Local-only persistence layer (localStorage), schema sanitization,
+ * Local-only persistence layer (IndexedDB), schema sanitization,
  * JSON backup import/export, and CSV export.
  */
 
@@ -7,6 +7,32 @@ import { resolveNumericGrade, sanitizeLodeValue } from './calc.js';
 
 export const STORAGE_KEY = 'libretto_universitario_v1';
 export const SCHEMA_VERSION = 1;
+export const DB_NAME = 'LibrettoUniversitarioDB';
+let writeQueue = Promise.resolve();
+let dbPromise;
+
+function openDatabase() {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB is unavailable'));
+  if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('exams')) db.createObjectStore('exams', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return dbPromise;
+}
+
+export async function requestPersistentStorage() {
+  try {
+    if (!navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch { return false; }
+}
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'dark',
@@ -116,40 +142,58 @@ export function sanitizeState(raw) {
 }
 
 /**
- * Loads application state from localStorage safely.
+ * Loads application state from IndexedDB, migrating the legacy localStorage key when needed.
  * @returns {object}
  */
-export function loadState() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return sanitizeState({ settings: DEFAULT_SETTINGS, exams: [] });
-    }
-    return sanitizeState(JSON.parse(raw));
-  } catch {
-    return sanitizeState({ settings: DEFAULT_SETTINGS, exams: [] });
+export async function loadState() {
+  const db = await openDatabase();
+  const tx = db.transaction(['exams', 'settings'], 'readonly');
+  const [exams, settings] = await Promise.all([
+    new Promise((resolve, reject) => { const r = tx.objectStore('exams').getAll(); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); }),
+    new Promise((resolve, reject) => { const r = tx.objectStore('settings').get('app'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); }),
+  ]);
+  let state = sanitizeState({ exams, settings: settings?.value });
+  if (!exams.length && !settings) {
+    try {
+      const legacy = window.localStorage.getItem(STORAGE_KEY);
+      if (legacy) {
+        const migrated = sanitizeState(JSON.parse(legacy));
+        await saveState(migrated);
+        window.localStorage.removeItem(STORAGE_KEY);
+        state = migrated;
+      }
+    } catch { /* Keep legacy data intact if migration cannot be completed. */ }
   }
+  return state;
 }
 
 /**
- * Saves application state to localStorage.
+ * Saves application state to IndexedDB.
  * @param {object} state
  * @returns {{ ok: boolean, error?: string }}
  */
 export function saveState(state) {
-  try {
     const payload = sanitizeState({
       ...state,
       updatedAt: new Date().toISOString(),
     });
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    return { ok: true, state: payload };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : 'Unable to save to localStorage',
-    };
-  }
+    const task = writeQueue.then(async () => {
+      const db = await openDatabase();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['exams', 'settings'], 'readwrite');
+        const examStore = tx.objectStore('exams');
+        examStore.clear();
+        payload.exams.forEach((exam) => examStore.put(exam));
+        tx.objectStore('settings').put({ id: 'app', value: payload.settings });
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      requestPersistentStorage();
+      return { ok: true, state: payload };
+    });
+    writeQueue = task.catch(() => {});
+    return task;
 }
 
 /**

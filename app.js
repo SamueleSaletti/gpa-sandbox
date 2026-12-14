@@ -8,6 +8,7 @@ import {
 import {
   loadState,
   saveState,
+  requestPersistentStorage,
   generateExamId,
   sanitizeExam,
   exportStateAsJson,
@@ -27,12 +28,15 @@ const MASK = '\u2022\u2022\u2022';
 // ---------------------------------------------------------------------------
 // Application State
 // ---------------------------------------------------------------------------
-let state = loadState();
+let state = { settings: { theme: 'dark', privacyMode: false, lodeValue: 30, targetCfu: 180 }, exams: [] };
+let storageProtected = false;
 let activeView = 'home';
 let activeFilter = 'all';
 let activeSort = 'date-desc';
 let chartInstance = null;
 let toastTimer = null;
+let deferredInstallPrompt = null;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
 // Modal draft state
 let formGrade = '28';
@@ -62,6 +66,9 @@ const el = {
   btnPrivacyToggle: document.getElementById('btn-privacy-toggle'),
   btnThemeToggle: document.getElementById('btn-theme-toggle'),
   btnSettingsOpen: document.getElementById('btn-settings-open'),
+  btnInstallApp: document.getElementById('btn-install-app'),
+  installGuideBackdrop: document.getElementById('install-guide-backdrop'),
+  btnCloseInstallGuide: document.getElementById('btn-close-install-guide'),
   btnOpenForecast: document.getElementById('btn-open-forecast'),
 
   metricWeightedAvg: document.getElementById('metric-weighted-avg'),
@@ -152,13 +159,53 @@ function refreshIcons() {
   }
 }
 
-function persistAndRender() {
-  const result = saveState(state);
-  if (!result.ok) {
-    showToast(`Storage error: ${result.error}`);
-  } else {
-    state = result.state;
+function setInstallButtonVisible(visible) {
+  el.btnInstallApp.classList.toggle('hidden', !visible);
+  el.btnInstallApp.classList.toggle('inline-flex', visible);
+}
+
+function openInstallGuide() {
+  el.installGuideBackdrop.classList.add('is-open');
+  el.installGuideBackdrop.setAttribute('aria-hidden', 'false');
+  refreshIcons();
+}
+
+function closeInstallGuide() {
+  el.installGuideBackdrop.classList.remove('is-open');
+  el.installGuideBackdrop.setAttribute('aria-hidden', 'true');
+}
+
+function initializeInstallPrompt() {
+  if (isStandalone()) {
+    setInstallButtonVisible(false);
+    return;
   }
+
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (isIos) setInstallButtonVisible(true);
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    if (!isStandalone()) setInstallButtonVisible(true);
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    setInstallButtonVisible(false);
+    showToast('App installata con successo.');
+  });
+
+  window.matchMedia('(display-mode: standalone)').addEventListener?.('change', (event) => {
+    if (event.matches || window.navigator.standalone === true) setInstallButtonVisible(false);
+  });
+}
+
+function persistAndRender() {
+  saveState(state).then((result) => {
+    state = result.state;
+    requestPersistentStorage().then((persisted) => { storageProtected = persisted; renderSettingsControls(); });
+  }).catch((err) => showToast(`Storage error: ${err.message}`));
   renderApp();
 }
 
@@ -967,6 +1014,8 @@ function closeForecastModal() {
 // Settings & Data Portability
 // ---------------------------------------------------------------------------
 function renderSettingsControls() {
+  const status = document.getElementById('storage-status');
+  if (status) status.textContent = `Archiviazione Locale: ${storageProtected ? 'Protetta (IndexedDB)' : 'Standard (IndexedDB)'}`;
   if (document.activeElement !== el.settingsLodeValue) {
     el.settingsLodeValue.value = String(state.settings.lodeValue);
   }
@@ -1095,6 +1144,28 @@ function bindEvents() {
   });
 
   el.btnSettingsOpen.addEventListener('click', openSettingsModal);
+  el.btnInstallApp.addEventListener('click', async () => {
+    if (isStandalone()) {
+      setInstallButtonVisible(false);
+      return;
+    }
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !deferredInstallPrompt) {
+      openInstallGuide();
+      return;
+    }
+    if (!deferredInstallPrompt) return;
+
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    setInstallButtonVisible(false);
+    if (choice?.outcome === 'accepted') showToast('Installazione avviata.');
+  });
+  el.btnCloseInstallGuide.addEventListener('click', closeInstallGuide);
+  el.installGuideBackdrop.addEventListener('click', (event) => {
+    if (event.target === el.installGuideBackdrop) closeInstallGuide();
+  });
   el.btnOpenForecast.addEventListener('click', openForecastModal);
   el.btnAddExam.addEventListener('click', () => openExamModal());
   el.btnEmptyAdd.addEventListener('click', () => openExamModal());
@@ -1294,6 +1365,7 @@ function bindEvents() {
       closeForecastModal();
       closeSettingsModal();
       closeCsvImportModal();
+      closeInstallGuide();
     }
   });
 
@@ -1332,5 +1404,9 @@ function registerServiceWorker() {
 // Bootstrap
 // ---------------------------------------------------------------------------
 bindEvents();
-renderApp();
+initializeInstallPrompt();
+loadState().then((loaded) => { state = loaded; return requestPersistentStorage(); }).then((persisted) => {
+  storageProtected = persisted;
+  renderApp();
+}).catch((err) => { showToast(`Storage error: ${err.message}`); renderApp(); });
 registerServiceWorker();

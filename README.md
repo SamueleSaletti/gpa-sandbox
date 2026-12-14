@@ -1,6 +1,6 @@
 # Libretto Universitario — Offline-First Italian University PWA
 
-A modern, mobile-first **Progressive Web App (PWA)** built for the Italian university system (*Media Ponderata*, *Media Aritmetica*, *Base di Laurea*, *CFU*, *30L*, and *Idoneità*). It runs **100% offline** with **zero build tools**, **zero backend servers**, and **local-only `localStorage` persistence**.
+A modern, mobile-first **Progressive Web App (PWA)** built for the Italian university system (*Media Ponderata*, *Media Aritmetica*, *Base di Laurea*, *CFU*, *30L*, and *Idoneità*). It runs **100% offline** with **zero build tools**, **zero backend servers**, and local-only IndexedDB persistence.
 
 ---
 
@@ -26,7 +26,7 @@ Every file uses pure HTML5, CSS, and modular ES6+ JavaScript (`<script type="mod
 | `styles.css` | CSS custom properties for OLED Dark (`#0A0A0C`) and Light (`#F4F5F7`) themes, `font-variant-numeric: tabular-nums`, glassmorphism (`backdrop-blur`), bottom-sheet transitions, and micro-interactions. |
 | `app.js` | Main ES6+ application controller: manages UI state, renders KPIs, exam cards, Chart.js trend graph, CRUD drawer, What-If toggles, Privacy Mode, Theme switching, and Service Worker registration. |
 | `js/calc.js` | Pure, DOM-free mathematical engine: grade mapping (`30L`, `Idoneo`), baseline vs. simulated averages, Base di Laurea, CFU totals, What-If deltas, and chronological trend series. |
-| `js/storage.js` | `localStorage` persistence (`libretto_universitario_v1`), schema validation/sanitization, JSON backup export/import, MyLibretto CSV import/merge, and RFC-4180 CSV export. |
+| `js/storage.js` | Native IndexedDB persistence, one-time `localStorage` migration, schema validation/sanitization, JSON backup export/import, MyLibretto CSV import/merge, and RFC-4180 CSV export. |
 | `manifest.json` | Web App Manifest (`display: "standalone"`, `start_url: "./"`, `#0A0A0C` theme/background colors, SVG & PNG app icons). |
 | `sw.js` | Service Worker (`libretto-pwa-v5`) that precaches local assets and external CDN libraries (Tailwind, Chart.js, Lucide, Google Fonts) with cache-first + stale-while-revalidate offline support. |
 | `icons/` | Custom vector (`icon.svg`) and raster PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`). |
@@ -34,9 +34,11 @@ Every file uses pure HTML5, CSS, and modular ES6+ JavaScript (`<script type="mod
 
 ---
 
-## `localStorage` Data Schema
+## IndexedDB Storage and Migration
 
-All user data is stored exclusively in the device browser under the key **`libretto_universitario_v1`**.
+The app stores user data in the browser database **`LibrettoUniversitarioDB`**, version **1**. The `exams` object store uses each exam's `id` as its key; the `settings` store contains the single `app` record with the settings object. JSON backups retain the schema below (`schemaVersion: 1`).
+
+At startup, if the IndexedDB stores are empty and the legacy `localStorage` key `libretto_universitario_v1` exists, the app validates and migrates its exams and settings. The legacy key is removed only after the IndexedDB save succeeds. Storage persistence is requested with `navigator.storage.persist()` when supported; Settings shows whether the browser granted protection. Browser support and grant decisions vary by platform.
 
 ```json
 {
@@ -208,3 +210,6 @@ node --test tests/calc.test.mjs
 2. Open **Settings → Pages** in your GitHub repository.
 3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, and click **Save**.
 4. Your PWA will be live over HTTPS at `https://SamueleSaletti.github.io/gpa-sandbox/` — ready to install via **Add to Home Screen** on iOS Safari or Android/Desktop Chrome.
+
+### Install Prompt
+The header's **Installa App** button appears when the browser can install the PWA. Android and desktop browsers use the native install prompt; iPhone and iPad Safari show a short guide to **Share → Add to Home Screen**. The button stays hidden when the app is already running in standalone mode and is hidden after installation; a toast confirms the browser's `appinstalled` event.
